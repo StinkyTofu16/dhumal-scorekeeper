@@ -1,0 +1,16 @@
+{
+  "name": "Dhumal scorekeeper",
+  "short_name": "Dhumal",
+  "description": "Score tracker for the card game Dhumal.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#b5122b",
+  "theme_color": "#1c0a0e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

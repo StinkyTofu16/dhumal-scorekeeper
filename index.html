@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dhumal scorekeeper</title>
+<meta name="description" content="Score tracker for the card game Dhumal.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1c0a0e"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dhumal">
+<style>
+@font-face{font-family:Khand;font-weight:700;font-display:swap;src:url(fonts/khand-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Mukta;font-weight:400;font-display:swap;src:url(fonts/mukta-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Mukta;font-weight:600;font-display:swap;src:url(fonts/mukta-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Mukta;font-weight:700;font-display:swap;src:url(fonts/mukta-latin-700-normal.woff2) format('woff2')}
+
+:root{color-scheme:light dark;--bg:light-dark(#b5122b,#3d0a16);--on:#fff;--soft:light-dark(#ffdfe0,#eebcc2);--card:light-dark(#fff,#23090f);--ink:light-dark(#24070d,#fff1ee);--mute:light-dark(#6d4a50,#cfa5aa);--line:light-dark(#ecd9d9,#51202a);--gold:#ffb81c;--red:light-dark(#b5122b,#ff8c93);--teal:light-dark(#00695f,#5fd0c0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 Mukta,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:Khand,Mukta,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;border-radius:10px;padding:8px 16px;font-weight:700;background:none}
+input,select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:6px 12px;background:var(--card);color:var(--ink);width:100%}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.gold{background:var(--gold);color:#24070d}.line{border:1.5px solid currentColor}.danger{color:var(--red)}
+.panel{background:var(--card);color:var(--ink);border-radius:16px;padding:18px}
+.wrap{max-width:760px;margin:auto;padding:20px 16px 110px;display:grid;gap:18px}
+.wrap>*{grid-column:1}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}
+.err{color:var(--red);font-weight:700;margin:0}.err:empty{display:none}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{padding-top:env(safe-area-inset-top,0px);background:linear-gradient(#1c0a0e,#1c0a0e) top/100% env(safe-area-inset-top,0px) no-repeat}header svg{display:block;width:100%;height:42px}
+.top{max-width:760px;margin:auto;padding:16px 16px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top h1{font-size:34px;flex:1 1 100px}.top button{padding:6px 4px}
+</style>
+<header>
+<svg aria-hidden="true"><defs><pattern id="dhaka" width="56" height="42" patternUnits="userSpaceOnUse">
+<path fill="#1c0a0e" d="M0 0h56v42H0z"/><path fill="#ffb81c" d="M28 3l18 18-18 18-18-18z"/><path fill="#d61f3a" d="M28 10l11 11-11 11-11-11z"/><path fill="#fff" d="M28 16l5 5-5 5-5-5z"/>
+<path fill="#fff" d="M0 11h4v4h4v4h4v4H8v4H4v4H0zM56 11h-4v4h-4v4h-4v4h4v4h4v4h4z"/><path fill="#00897b" d="M0 16h3v3h3v4H3v3H0zM56 16h-3v3h-3v4h3v3h3z"/>
+<path fill="#f26a21" d="M0 0h8L0 8zM56 0h-8l8 8zM0 42h8l-8-8zM56 42h-8l8-8z"/></pattern></defs><rect width="100%" height="42" fill="url(#dhaka)"/></svg>
+<div class="top"><h1>Dhumal</h1><button data-a="new" id="bnew">New game</button><button data-a="games" id="bgames">Past games</button></div>
+</header>
+<style>
+.seat{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:8px;align-items:center;margin-top:8px}
+.seat button{padding:0;width:44px;border:1.5px solid var(--line)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button,.chips button{border:1.5px solid var(--line)}
+.seg .on,.chips .on{background:var(--gold);color:#24070d;border-color:var(--gold)}
+.rules{display:grid;gap:12px;margin-top:14px}.rules label{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,42%);gap:12px;align-items:center}
+.rules .ck{grid-template-columns:minmax(0,1fr) 28px}.ck input{width:26px;min-height:26px;height:26px;accent-color:#b5122b;padding:0}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+h2{font-size:26px}
+.p{cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 12px;align-items:center;padding:14px 18px;margin-bottom:8px}
+.p h3{font-size:25px;overflow-wrap:anywhere}.p .num{font-size:50px;grid-row:span 2}
+.p button{grid-row:span 2;padding:4px 12px;border-color:var(--line)}.p small{font-size:14px;color:var(--mute)}.p.out{opacity:.68}.p.out h3{text-decoration:line-through}
+.bar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--line);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}.bar .hot{background:var(--red)}
+.win{background:var(--gold);color:#24070d;border-radius:16px;padding:20px}.win h2{font-size:42px;overflow-wrap:anywhere}.win p{margin:6px 0 14px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:14px;color:var(--mute);max-width:110px;overflow:hidden;text-overflow:ellipsis}td b{display:block;font-size:18px;line-height:1.2}td small{font-size:13px;color:var(--mute)}
+th:first-child,td:first-child{text-align:left;padding-left:0}td button{padding:4px 10px;border:1.5px solid var(--line)}td .ok{color:var(--teal)}td .bad{color:var(--red)}
+.add{position:fixed;inset:auto 0 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg)}.add button{display:block;width:100%;max-width:728px;margin:auto;min-height:56px;font-size:19px}
+.past{width:100%;text-align:left;display:block;margin-bottom:8px}.past span{display:block;font-weight:400;color:var(--mute)}
+#save{font-size:14px;color:var(--soft);margin:0}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:620px;max-height:94%;border-radius:20px 20px 0 0;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#1c0a0ecc}.dlg{padding:20px 16px 0;display:grid;gap:14px}
+.foot{position:sticky;bottom:0;background:var(--card);padding:12px 0 calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chips button{overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tile{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;text-align:left;border:2px solid var(--line);padding:8px 12px;min-height:62px;line-height:1.2}
+.tile b{overflow-wrap:anywhere}.tile output{font:700 32px/1 Khand,sans-serif;grid-row:span 2}.tile small{font-size:14px;font-weight:400;color:var(--mute)}.tile.sel{background:var(--gold);color:#24070d;border-color:var(--gold)}.tile.sel small{color:#24070d}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.pad.cards{grid-template-columns:repeat(5,minmax(0,1fr))}.pad button{background:#fff;color:#24070d;border:1.5px solid #cbb;padding:4px;font-size:22px;min-height:50px;touch-action:manipulation}.pad .w{font-size:15px}
+.big{min-height:54px;font-size:19px}.big:disabled{opacity:.45}
+#verdict{margin:0;font-weight:700;min-height:1.5em}
+</style>
+<main class="wrap" id="main"></main>
+<dialog id="dlg" aria-labelledby="dt"><div class="dlg" id="dbody"></div></dialog>
+<script>
+{
+/*LOGIC*/
+const PRE={
+ nepal:{callMax:5,penalty:25,addHand:true,others:'none',tieFails:true,limit:100,halve:false,face:'up',winner:'zero',reset:75},
+ yaniv:{callMax:5,penalty:30,addHand:true,others:'hand',tieFails:true,limit:200,halve:true,face:'ten',winner:'zero',reset:null}};
+const FACE={j0:[0,10,10],ten:[10,10,10],up:[11,12,13]};
+const roundPts=(R,act,caller,hands,over)=>{
+ const h=p=>+hands[p.id]||0,c=+hands[caller]||0,has=act.some(p=>p.id===caller);
+ const beat=has?act.filter(p=>p.id!==caller&&(R.tieFails?h(p)<=c:h(p)<c)):[];
+ const ok=!beat.length,pts={};
+ for(const p of act)pts[p.id]=p.id===caller?(ok?(R.winner==='hand'?c:0):R.penalty+(R.addHand?c:0)):ok||R.others==='hand'?h(p):R.others==='higher'&&h(p)>c?h(p):0;
+ for(const p of act)if(over?.[p.id]!=null)pts[p.id]=over[p.id];
+ return{ok,beat,pts};
+};
+const tally=g=>{
+ const R=g.rules,tot={},out={},rows=[],fixes={};let win=null;
+ for(const p of g.players)tot[p.id]=p.start||0;
+ const settle=(k,act)=>{
+  for(const a of g.adj||[])if(a.at===k&&a.id in tot){
+   tot[a.id]=Math.max(0,tot[a.id]+a.by);(fixes[k]||={})[a.id]=tot[a.id];
+   if(tot[a.id]>R.limit)out[a.id]??=k-1;else delete out[a.id];
+  }
+  const alive=g.players.filter(p=>p.join<=k&&!(p.id in out));
+  if(alive.length===1)win=alive;
+  else if(!alive.length){const m=Math.min(...act.map(p=>tot[p.id]));win=act.filter(p=>tot[p.id]===m)}
+ };
+ settle(0,g.players);
+ g.rounds.forEach((r,i)=>{
+  if(win){rows.push({skip:true,pts:{},tot:{...tot}});return}
+  const act=g.players.filter(p=>p.join<=i&&!(p.id in out));
+  const s=roundPts(R,act,r.caller,r.hands,r.over);
+  const check=!act.some(p=>p.id===r.caller)||act.some(p=>r.hands[p.id]==null);
+  for(const p of act){
+   const v=s.pts[p.id];let t=tot[p.id]+v;
+   if(v>0&&R.reset!=null&&t===R.limit){t=R.reset;(s.reset||=[]).push(p)}else if(R.halve&&v>0){if(t===R.limit)t=R.limit/2;else if(t===R.limit/2)t=R.limit/4}
+   tot[p.id]=t;if(t>R.limit)out[p.id]=i;
+  }
+  rows.push({...s,check,tot:{...tot}});
+  settle(i+1,act);
+ });
+ const alive=g.players.filter(p=>!(p.id in out));
+ if(!win&&g.ended&&alive.length){const m=Math.min(...alive.map(p=>tot[p.id]));win=alive.filter(p=>tot[p.id]===m)}
+ return{tot,out,rows,win,alive,fixes};
+};
+/*END*/
+const $=i=>document.getElementById(i),main=$('main'),dlg=$('dlg'),dbody=$('dbody');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const uid=()=>'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const clone=o=>JSON.parse(JSON.stringify(o)),KEY='dhumbal-v1';
+const names=a=>a.map(p=>p.name).join(' and ');
+const num=(v,d,lo=0,hi=9999)=>v===''||v==null||!isFinite(v)?d:Math.min(hi,Math.max(lo,Math.round(+v)));
+const cleanRules=(r={})=>{const d=PRE.nepal;return{callMax:num(r.callMax,d.callMax),penalty:num(r.penalty,d.penalty),addHand:r.addHand!==false,others:['none','hand','higher'].includes(r.others)?r.others:'none',tieFails:r.tieFails!==false,limit:num(r.limit,d.limit,1),halve:!!r.halve,face:FACE[r.face]?r.face:'up',reset:r.reset===''||r.reset==null?null:num(r.reset,null),winner:r.winner==='hand'?'hand':'zero'}};
+const newer=(R,old)=>{if(old?.reset===undefined&&!R.halve){R.reset=R.limit===100?75:null;if(R.face==='j0')R.face='up'}return R};
+const upgrade=(g,old)=>{if(!tally(g).win)newer(g.rules,old);return g};
+const cleanGame=(id,d)=>upgrade({id,created:+d.created||0,updated:+d.updated||0,ended:!!d.ended,rules:cleanRules(d.rules),
+ players:(Array.isArray(d.players)?d.players:[]).map(p=>({id:String(p.id),name:String(p.name),join:+p.join||0,start:+p.start||0})),
+ rounds:(Array.isArray(d.rounds)?d.rounds:[]).map(r=>{const hands={};for(const k in r.hands||{})hands[k]=num(r.hands[k],0);const over={};for(const k in r.over||{})over[k]=num(r.over[k],0);return{caller:String(r.caller),hands,over}}),
+ adj:(Array.isArray(d.adj)?d.adj:[]).map(a=>({id:String(a.id),at:+a.at||0,by:+a.by||0}))},d.rules);
+
+let S={games:{},del:{},cur:null,setup:null,draft:null},view='setup',db=null,saved='',touched=false;
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.games)S={...S,...o}}catch{}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const freshSetup=()=>({names:['','','',''],rules:clone(PRE.nepal)});
+S.setup||=freshSetup();S.setup.rules=newer(cleanRules(S.setup.rules),S.setup.rules);for(const k in S.games){const o=S.games[k].rules;S.games[k].rules=cleanRules(o);upgrade(S.games[k],o)}
+const G=()=>S.games[S.cur];
+
+/* saving */
+const busy={};
+const note=t=>{saved=t;const e=$('save');if(e)e.textContent=t};
+const push=async id=>{
+ const g=S.games[id];if(!db||!g||!g._d||busy[id])return;
+ busy[id]=1;let ok=false;const at=g.updated;
+ try{const{_d,...body}=clone(g);await db.doc('games/'+id).set(body);ok=true;if(S.games[id]&&S.games[id].updated===at)delete S.games[id]._d;keep();note('Saved to your account.')}
+ catch{note('Saved on this device only.')}
+ busy[id]=0;if(ok&&S.games[id]?._d)push(id);
+};
+const drop=async id=>{if(!db)return;try{await db.doc('games/'+id).delete();delete S.del[id];keep()}catch{}};
+const commit=g=>{g.updated=Date.now();g._d=1;S.games[g.id]=g;keep();render();push(g.id)};
+
+/* views */
+const opt=(v,cur,t)=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`;
+const same=(a,b)=>Object.keys(b).every(k=>a[k]===b[k]);
+const rulesForm=R=>`<div class="seg"><button type="button" data-a="pre" data-v="nepal" class="${same(R,PRE.nepal)?'on':''}">Dhumal rules</button><button type="button" data-a="pre" data-v="yaniv" class="${same(R,PRE.yaniv)?'on':''}">Yaniv rules</button></div>
+<div class="rules">
+<label>Out when over<input id="r-limit" data-r="limit" inputmode="numeric" value="${R.limit}"></label>
+<label>Landing exactly on the limit resets to<input id="r-res" data-r="reset" inputmode="numeric" placeholder="No reset" value="${R.reset??''}"></label>
+<label>Wrong call penalty<input id="r-pen" data-r="penalty" inputmode="numeric" value="${R.penalty}"></label>
+<label>Can call with, at most<input id="r-max" data-r="callMax" inputmode="numeric" value="${R.callMax}"></label>
+<label>Round winner scores<select id="r-win" data-r="winner">${opt('zero',R.winner,'0')+opt('hand',R.winner,'Their hand')}</select></label>
+<label>After a wrong call, others score<select id="r-oth" data-r="others">${opt('none',R.others,'Nothing')+opt('hand',R.others,'Their hand')+opt('higher',R.others,'Hand, if above caller')}</select></label>
+<label>J, Q, K are worth<select id="r-face" data-r="face">${opt('j0',R.face,'0, 10, 10')+opt('ten',R.face,'10, 10, 10')+opt('up',R.face,'11, 12, 13')}</select></label>
+<label class="ck">Wrong caller also adds their own hand<input type="checkbox" id="r-add" data-r="addHand"${R.addHand?' checked':''}></label>
+<label class="ck">A tie counts as a wrong call<input type="checkbox" id="r-tie" data-r="tieFails"${R.tieFails?' checked':''}></label>
+<label class="ck">Halve a score that lands exactly on the limit (if no reset is set) or on half of it<input type="checkbox" id="r-hal" data-r="halve"${R.halve?' checked':''}></label></div>`;
+const setupView=()=>{const s=S.setup;return`<section class="panel"><h2>Who's playing?</h2>${s.names.map((n,i)=>`<div class="seat"><span>${i+1}</span><input id="n${i}" data-n="${i}" maxlength="24" autocomplete="off" aria-label="Player ${i+1} name" placeholder="Player ${i+1}" value="${esc(n)}"><button data-a="up" data-v="${i}" aria-label="Move player ${i+1} up"${i?'':' disabled'}>↑</button><button data-a="rm" data-v="${i}" aria-label="Remove player ${i+1}"${s.names.length<3?' disabled':''}>×</button></div>`).join('')}
+${s.names.length<8?'<p><button class="line" data-a="seat">Add player</button></p>':''}</section>
+<section class="panel"><h2>Rules</h2><p>House rules vary, so change anything that differs at your table.</p><div id="rf">${rulesForm(s.rules)}</div></section>
+<p class="err" id="serr" style="color:#fff"></p><button class="gold" style="min-height:56px;font-size:19px" data-a="start">Start game</button>`};
+const gameView=g=>{
+ const t=tally(g),R=g.rules,order=[...g.players].sort((a,b)=>(a.id in t.out)-(b.id in t.out)||t.tot[a.id]-t.tot[b.id]);
+ const last=t.rows.at(-1),lr=g.rounds.at(-1);let msg='';
+ if(last&&!last.skip&&!last.check){
+  const c=g.players.find(p=>p.id===lr.caller),act=g.players.filter(p=>p.id in last.pts),lo=Math.min(...act.map(p=>lr.hands[p.id])),low=act.filter(p=>lr.hands[p.id]===lo);
+  msg=(last.ok?`${c.name} won round ${g.rounds.length}.`:`${c.name} was caught by ${names(last.beat)} and took ${last.pts[c.id]}.`)+(last.reset?` ${names(last.reset)} hit ${R.limit} exactly and reset to ${R.reset}.`:'')+(!t.win&&low.length===1?` ${low[0].name} had the lowest hand and usually starts next.`:'');
+ }
+ return`${t.win?`<section class="win"><h2>${esc(names(t.win))} ${t.win.length>1?'win':'wins'}</h2><p>${g.rounds.length} rounds played.</p><div class="row"><button class="line" data-a="again">Play again</button><button class="line" data-a="copy">Copy result</button>${g.ended?'<button class="line" data-a="resume">Resume</button>':''}</div></section>`:''}
+<section>${order.map(p=>{const o=p.id in t.out,v=t.tot[p.id],left=R.limit-v;return`<div class="panel p${o?' out':''}" data-a="fix" data-v="${esc(p.id)}"><h3>${esc(p.name)}</h3><span class="num">${v}</span><button class="line" data-a="fix" data-v="${esc(p.id)}" aria-label="Edit score for ${esc(p.name)}">Edit</button><small>${o?t.out[p.id]<0?'Out':`Out in round ${t.out[p.id]+1}`:left?`Safe for ${left} more`:'On the limit'}</small><div class="bar"><i class="${v>R.limit*.75?'hot':''}" style="width:${Math.min(100,v/R.limit*100)}%"></i></div></div>`}).join('')}
+<p style="margin:10px 2px 0">${esc(msg||(g.rounds.length?'':`Out when over ${R.limit}. Wrong call costs ${R.penalty}${R.addHand?' plus the hand':''}.`))}</p>${g.rounds.length?`<div class="row" style="margin-top:10px"><button class="line" data-a="edit" data-v="${g.rounds.length-1}">Edit last round</button><button class="line" data-a="undo">Undo last round</button></div>`:''}</section>
+${g.rounds.length?`<section class="panel"><h2>Rounds</h2><div class="scroll" tabindex="0"><table><thead><tr><th>Round</th>${g.players.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${g.rounds.map((r,i)=>{const w=t.rows[i];const fx=t.fixes[i+1];return`${fx?`<tr><td><small>Score edited</small></td>${g.players.map(p=>p.id in fx?`<td><small>to</small> <b style="display:inline">${fx[p.id]}</b></td>`:'<td></td>').join('')}</tr>`:''}<tr><td><button data-a="edit" data-v="${i}" aria-label="Edit round ${i+1}">${i+1} Edit</button>${w.check?'<br><small class="bad">Check hands</small>':w.skip?'<br><small>After the end</small>':''}</td>${g.players.map(p=>p.id in w.pts?`<td><b class="${p.id===r.caller?(w.ok?'ok':'bad'):''}">${w.pts[p.id]}</b><small>${p.id===r.caller?(w.ok?'called':'caught'):w.tot[p.id]+' total'}</small></td>`:'<td>–</td>').join('')}</tr>`}).reverse().join('')}</tbody></table></div></section>`:''}
+<div class="row"><button class="line" data-a="opts">Players and rules</button>${!t.win&&g.rounds.length?'<button class="line" data-a="end">End game now</button>':''}</div>
+<p id="save" role="status">${esc(saved)}</p>${t.win?'':'<div class="add"><button class="gold" data-a="round">Add round</button></div>'}`};
+const gamesView=()=>{const l=Object.values(S.games).sort((a,b)=>b.created-a.created);return`<section><h2 style="margin-bottom:12px">Past games</h2>${l.map(g=>{const w=tally(g).win;return`<button class="panel past" data-a="open" data-v="${esc(g.id)}">${esc(g.players.map(p=>p.name).join(', '))}<span>${w?esc(names(w))+' won':'In progress'}, ${g.rounds.length} rounds, ${esc(new Date(g.created).toLocaleDateString())}</span></button>`}).join('')||'<p>Finished games will be listed here.</p>'}</section>`};
+const render=()=>{
+ if(view==='game'&&!G())view='setup';
+ $('bnew').hidden=view==='setup'&&!G();$('bnew').textContent=view==='game'?'New game':G()?'Back to game':'New game';$('bgames').hidden=view==='games'||!Object.keys(S.games).length;
+ main.innerHTML=view==='game'?gameView(G()):view==='games'?gamesView():setupView();
+};
+
+/* round sheet */
+const roundAct=()=>G().players.filter(p=>S.draft.act.includes(p.id));
+const nextBlank=()=>{const l=roundAct(),d=S.draft,k=l.findIndex(p=>p.id===d.sel);return[...l.slice(k+1),...l.slice(0,k+1)].find(p=>d.hands[p.id]==null)};
+const pick=id=>{S.draft.sel=id;S.draft.fresh=true};
+const drawPad=()=>{
+ const F=FACE[G().rules.face],c=S.mode==='cards'&&!S.draft.pts;
+ const k=c?[['A',1],...[2,3,4,5,6,7,8,9,10].map(n=>[n,n]),['J',F[0]],['Q',F[1]],['K',F[2]],['Joker',0]].map(([l,v])=>`<button data-a="card" data-v="${v}"${l==='Joker'?' class="w"':''}>${l}</button>`):[1,2,3,4,5,6,7,8,9].map(n=>`<button data-a="digit" data-v="${n}">${n}</button>`);
+ const clr='<button class="w" data-a="clr">Clear</button>';
+ $('pad').className='pad'+(c?' cards':'');$('pad').innerHTML=k.join('')+clr+(c?'':'<button data-a="digit" data-v="0">0</button>'+(S.draft.pts?'':'<button class="w" data-a="mode">Add cards</button>'));
+};
+const openRound=()=>{
+ const d=S.draft;
+ dbody.innerHTML=`<div class="row"><h2 id="dt" class="grow">Round ${d.i+1}</h2><button class="line" data-a="recall" id="recall">Change caller</button><button class="line" data-a="close">Cancel</button></div>
+<p id="ask" style="margin:0;font-weight:700"></p><div class="tiles">${roundAct().map(p=>`<button class="tile" data-a="tile" data-v="${esc(p.id)}"><b>${esc(p.name)}</b><output></output><small></small></button>`).join('')}</div>
+<div class="foot"><p id="verdict" role="status"></p><div id="pad"></div><div class="row"><button class="line" data-a="mode" id="tonum">Type total</button><button class="line" data-a="pts" id="bpts"></button><button class="gold grow big" data-a="next" id="next"></button></div></div>`;
+ drawPad();if(!dlg.open)dlg.showModal();preview();
+};
+const preview=()=>{
+ const g=G(),d=S.draft;if(!d||!g)return;
+ const act=roundAct(),full=act.every(p=>d.hands[p.id]!=null),c=act.find(p=>p.id===d.caller),s=full&&c?roundPts(g.rules,act,d.caller,d.hands,d.over):null;
+ dbody.querySelectorAll('.tile').forEach(b=>{const id=b.dataset.v,on=!!c&&id===d.sel;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on);
+  b.querySelector('output').textContent=!c?'':d.pts?s.pts[id]:d.hands[id]??'–';
+  b.querySelector('small').textContent=[id===d.caller&&'Called',s&&(d.pts?`hand ${d.hands[id]}${d.over[id]!=null?', changed':''}`:`scores ${s.pts[id]}`)].filter(Boolean).join(', ')});
+ const sel=act.find(p=>p.id===d.sel);
+ $('ask').textContent=c&&d.pts?`Score ${sel?.name||''} gets this round`:c?`Points in ${sel?sel.name+"'s":'each'} hand`:'Who called? Tap their name.';
+ $('pad').hidden=$('next').hidden=$('recall').hidden=!c;$('tonum').hidden=!c||d.pts||S.mode!=='cards';$('bpts').hidden=!s;$('bpts').textContent=d.pts?'Back to hands':'Change scores';
+ $('verdict').textContent=s?(s.ok?`${c.name} wins the round.`:`${c.name} is caught by ${names(s.beat)}.`)+(d.hands[c.id]>g.rules.callMax?` Note: ${d.hands[c.id]} is over the ${g.rules.callMax} point call limit.`:''):'';
+ const n=nextBlank();$('next').textContent=full?'Save round':n&&n.id!==d.sel?`Next: ${n.name}`:'Enter points';$('next').disabled=!full&&(!n||n.id===d.sel);
+ keep();
+};
+const goNext=()=>{const n=nextBlank();if(n)pick(n.id);preview();dbody.querySelector('.tile.sel')?.scrollIntoView({block:'nearest'})};
+const beginRound=i=>{const g=G(),r=g.rounds[i],t=tally({...g,ended:false,rounds:g.rounds.slice(0,i)});S.draft={g:g.id,i,act:g.players.filter(p=>p.join<=i&&!(p.id in t.out)).map(p=>p.id),caller:r?r.caller:null,hands:r?{...r.hands}:{},over:{...r?.over},pts:false,sel:r?r.caller:null,fresh:true};openRound()};
+
+/* score sheet */
+let E=null;
+const drawFix=()=>{$('fx').textContent=E.val??'–';$('fsave').disabled=E.val==null;const R=G().rules;$('fnote').textContent=E.val==null?'Enter the new score.':E.val>R.limit?`Over ${R.limit}, so this player will be out.`:E.val===E.was?'':`Changes from ${E.was} to ${E.val}.`};
+const openFix=id=>{const g=G(),p=g.players.find(p=>p.id===id),was=tally(g).tot[id];E={id,was,val:was,fresh:true};
+ dbody.innerHTML=`<div class="row"><h2 id="dt" class="grow">${esc(p.name)}'s score</h2><button class="line" data-a="close">Cancel</button></div><output class="num" id="fx" style="font-size:72px;text-align:center"></output><p id="fnote" role="status" style="margin:0;text-align:center;min-height:1.5em"></p>
+<div class="foot"><div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-a="digit" data-v="${n}">${n}</button>`).join('')}<button class="w" data-a="clr">Clear</button><button data-a="digit" data-v="0">0</button><button class="w" data-a="back">Delete</button></div><div class="row"><button class="gold grow big" data-a="saveFix" id="fsave">Save score</button></div></div>`;
+ drawFix();if(!dlg.open)dlg.showModal()};
+
+/* options sheet */
+let O=null;
+const openOpts=()=>{const g=G();O=clone({players:g.players,rules:g.rules});drawOpts();if(!dlg.open)dlg.showModal()};
+const drawOpts=()=>{const over=!!tally(G()).win;dbody.innerHTML=`<h2 id="dt">Players and rules</h2><div>${O.players.map((p,i)=>`<div style="margin-bottom:8px"><input id="op${i}" data-op="${i}" maxlength="24" aria-label="Player ${i+1} name" value="${esc(p.name)}">${p.fresh?`<label class="row" style="margin-top:6px">Joins with score<input id="os${i}" data-os="${i}" inputmode="numeric" style="width:90px" value="${p.start}"></label>`:''}</div>`).join('')}${O.players.length<8&&!over?'<button class="line" data-a="join">Add a late player</button>':''}</div><div id="rf">${rulesForm(O.rules)}</div><p style="margin:0">Changing a rule recalculates every round.</p><button class="danger line" data-a="del">Delete this game</button>
+<div class="foot"><p class="err" id="derr"></p><div class="row"><button class="line" data-a="close">Cancel</button><button class="gold grow" data-a="saveOpts">Save changes</button></div></div>`};
+const curRules=()=>dlg.open?O.rules:S.setup.rules;
+const nameErr=l=>l.length<2?'Add at least two names.':new Set(l.map(n=>n.toLowerCase())).size<l.length?'Two players have the same name.':'';
+const startGame=(list,rules)=>{const g={id:uid(),created:Date.now(),updated:0,ended:false,rules:cleanRules(rules),players:list.map((name,i)=>({id:'p'+i,name,join:0,start:0})),rounds:[]};S.cur=g.id;view='game';commit(g);scrollTo(0,0)};
+
+const A={
+ new(){view=view==='game'||!G()?'setup':'game';if(view==='setup'&&G()){S.setup={names:G().players.map(p=>p.name),rules:clone(G().rules)}}render()},
+ games(){view='games';render()},open(v){S.cur=v;view='game';keep();render();scrollTo(0,0)},
+ seat(){S.setup.names.push('');keep();render();$('n'+(S.setup.names.length-1)).focus()},
+ rm(v){S.setup.names.splice(v,1);keep();render()},up(v){const n=S.setup.names;[n[v-1],n[v]]=[n[v],n[v-1]];keep();render()},
+ pre(v){Object.assign(curRules(),PRE[v]);$('rf').innerHTML=rulesForm(curRules());keep()},
+ start(){const l=S.setup.names.map(n=>n.trim()).filter(Boolean),e=nameErr(l);if(e){$('serr').textContent=e;return}startGame(l,S.setup.rules)},
+ again(){startGame(G().players.map(p=>p.name),G().rules)},
+ round(){beginRound(G().rounds.length)},edit(v){beginRound(+v)},
+
+ tile(v){const d=S.draft;if(!d.caller)d.caller=v;pick(v);preview()},
+ pts(){const d=S.draft;d.pts=!d.pts;d.fresh=true;if(d.pts)d.sel=d.caller;drawPad();preview()},
+ recall(){S.draft.caller=null;S.draft.pts=false;drawPad();preview()},
+ mode(){S.mode=S.mode==='cards'?'num':'cards';drawPad();preview()},
+ fix(v){openFix(v)},
+ back(){E.val=E.val>9?Math.floor(E.val/10):null;E.fresh=false;drawFix()},
+ saveFix(){const g=G(),t=tally(g),at=t.rows.filter(r=>!r.skip).length,by=E.val-t.tot[E.id],id=E.id;dlg.close();if(by){(g.adj||=[]).push({id,at,by});commit(g)}},
+ digit(v){if(E){E.val=E.fresh||E.val==null?+v:Math.min(999,E.val*10+ +v);E.fresh=false;return drawFix()}const d=S.draft,h=d.pts?d.over:d.hands,o=d.fresh?null:h[d.sel];if(!d.caller||!d.sel)return;h[d.sel]=o==null?+v:Math.min(999,o*10+ +v);d.fresh=false;!d.pts&&o!=null&&nextBlank()?goNext():preview()},
+ card(v){const d=S.draft,h=d.hands;h[d.sel]=(d.fresh?0:h[d.sel]||0)+ +v;d.fresh=false;preview()},
+ clr(){if(E){E.val=null;return drawFix()}delete S.draft[S.draft.pts?'over':'hands'][S.draft.sel];S.draft.fresh=true;preview()},
+ next(){const g=G(),d=S.draft;if(!d.act.every(id=>d.hands[id]!=null))return goNext();if(!d.caller)return;
+  const r={caller:d.caller,hands:{},over:d.over};for(const id of d.act)r.hands[id]=d.hands[id];g.rounds[Math.min(d.i,g.rounds.length)]=r;dlg.close();commit(g)},
+ close(){dlg.close()},
+ undo(){const g=G();g.rounds.pop();g.ended=false;g.adj=(g.adj||[]).filter(a=>a.at<=g.rounds.length);for(const p of g.players)p.join=Math.min(p.join,g.rounds.length);commit(g)},
+ end(){const g=G();g.ended=true;commit(g);scrollTo(0,0)},resume(){const g=G();g.ended=false;commit(g)},
+ opts(){openOpts()},
+ join(){const g=G(),t=tally(g),n=g.rounds.length;let k=0;while(O.players.some(p=>p.id==='p'+k))k++;O.players.push({id:'p'+k,name:'',join:n,start:Math.max(0,...t.alive.map(p=>t.tot[p.id])),fresh:1});drawOpts();$('op'+(O.players.length-1)).focus()},
+ saveOpts(){const g=G(),l=O.players.map(p=>p.name.trim()),e=l.some(n=>!n)?'Every player needs a name.':nameErr(l);if(e){$('derr').textContent=e;return}
+  g.players=O.players.map(({fresh,...p})=>({...p,name:p.name.trim()}));g.rules=cleanRules(O.rules);dlg.close();commit(g)},
+ del(v,b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete for good';return}const id=S.cur;delete S.games[id];S.del[id]=1;S.cur=null;view='setup';dlg.close();keep();drop(id);render()},
+ async copy(v,b){const g=G(),t=tally(g);const s=`Dhumal: ${names(t.win)} won after ${g.rounds.length} rounds\n`+[...g.players].sort((a,b)=>t.tot[a.id]-t.tot[b.id]).map(p=>`${p.name}: ${t.tot[p.id]}`).join('\n');try{await navigator.clipboard.writeText(s);b.textContent='Copied'}catch{b.textContent='Copy blocked here'}}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){touched=true;A[b.dataset.a](b.dataset.v,b)}});
+const ruleIn=e=>{const k=e.dataset.r,R=curRules();R[k]=k==='reset'?num(e.value,null):e.type==='checkbox'?e.checked:e.tagName==='SELECT'?e.value:num(e.value,PRE.nepal[k],k==='limit'?1:0);const f=$('rf').querySelectorAll('.seg button');f[0].classList.toggle('on',same(R,PRE.nepal));f[1].classList.toggle('on',same(R,PRE.yaniv));keep()};
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;touched=true;
+ if(d.n){S.setup.names[d.n]=t.value;keep()}else if(d.r)ruleIn(t);else if(d.op)O.players[d.op].name=t.value;else if(d.os)O.players[d.os].start=num(t.value,0);
+});
+document.addEventListener('keydown',e=>{if(E&&dlg.open&&!e.ctrlKey&&!e.metaKey){if(/^\d$/.test(e.key))A.digit(e.key);else if(e.key==='Backspace')A.back();else if(e.key==='Enter'&&!e.target.closest('[data-a=close]')&&E.val!=null){e.preventDefault();A.saveFix()}return}if(!S.draft||!dlg.open||!S.draft.caller||e.ctrlKey||e.metaKey)return;if(/^\d$/.test(e.key))A.digit(e.key);else if(e.key==='Backspace')A.clr();else if(e.key==='Enter'&&!$('next').disabled&&!e.target.closest('[data-a=close],[data-a=mode],[data-a=recall]')){e.preventDefault();A.next()}});
+dlg.addEventListener('close',()=>{S.draft=null;O=null;E=null;keep()});
+
+/* start */
+if(G())view='game';
+const boot=d=>{if(S.draft)S.draft.over||={};if(d){if(d.S&&d.S.games)S={...S,...d.S};if(d.view)view=d.view}render();if(S.draft&&G()&&S.draft.g===S.cur){view='game';render();openRound()}else S.draft=null};
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({S:clone(S),view}));
+if(hot?.ready)hot.ready(boot);else boot(hot?.data);
+(async()=>{
+ try{db=await window.claude?.use?.('db')}catch{}
+ if(!db){note('Saved on this device only.');return}
+ db.collection('games').onSnapshot(s=>{
+  const seen={};
+  for(const x of s.docs){const id=x.id;seen[id]=1;if(S.del[id])continue;const l=S.games[id],r=cleanGame(id,x.data());if(!l||(r.updated>l.updated)||(!l._d&&r.updated!==l.updated))S.games[id]=r}
+  if(!s.metadata?.fromCache)for(const id in S.games)if(!seen[id]&&!S.games[id]._d&&!busy[id])delete S.games[id];
+  if(!s.metadata?.fromCache)for(const id in S.del)seen[id]?drop(id):delete S.del[id];
+  if(!G()&&!touched){const l=Object.values(S.games).filter(g=>!tally(g).win).sort((a,b)=>b.updated-a.updated)[0];if(l){S.cur=l.id;view='game'}}
+  keep();if(!saved)note('Saved to your account.');
+  const f=document.activeElement;if(!(view==='setup'&&main.contains(f)&&f.matches('input,select')))render();
+  for(const id in S.games)if(S.games[id]._d)push(id);
+ },()=>note('Saved on this device only.'));
+})();
+}
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
