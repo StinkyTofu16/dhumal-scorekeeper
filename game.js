@@ -1,0 +1,86 @@
+// The rules of Dhumal, with no screen or network code. Runs in the browser and in Node.
+// A card is a suit letter and a rank, such as S1 (ace of spades) or D13. Jokers are X1 and X2.
+(root => {
+  const suit = c => c[0], rank = c => suit(c) === 'X' ? 0 : +c.slice(1);
+  const value = (c, face = [11, 12, 13]) => { const r = rank(c); return r > 10 ? face[r - 11] : r; };
+  const sum = (cards, face) => cards.reduce((a, c) => a + value(c, face), 0);
+  const rnd = n => { // even odds for every number below n
+    const b = new Uint32Array(1), top = Math.floor(2 ** 32 / n) * n;
+    do root.crypto.getRandomValues(b); while (b[0] >= top);
+    return b[0] % n;
+  };
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const newDeck = () => { const d = ['X1', 'X2']; for (const s of 'SHDC') for (let r = 1; r < 14; r++) d.push(s + r); return d; };
+
+  // What a group of cards is: 'set', 'run' or null when it can't be put down.
+  const kind = cards => {
+    if (!cards.length || new Set(cards).size < cards.length) return null;
+    if (cards.length <= 4 && cards.every(c => rank(c) === rank(cards[0]))) return 'set';
+    const real = cards.filter(c => suit(c) !== 'X'), rs = real.map(rank);
+    if (cards.length < 3 || !real.length || new Set(rs).size < rs.length || real.some(c => suit(c) !== suit(real[0]))) return null;
+    return Math.max(...rs) - Math.min(...rs) < cards.length ? 'run' : null;
+  };
+
+  // Lay a run out in order, with jokers in the places they stand for.
+  const arrange = cards => {
+    const byRank = [...cards].sort((a, b) => rank(a) - rank(b));
+    if (kind(cards) !== 'run') return byRank;
+    const jokers = byRank.filter(c => suit(c) === 'X'), out = [];
+    for (const c of byRank.filter(c => suit(c) !== 'X')) {
+      while (out.length && out.at(-1).r + 1 < rank(c)) out.push({ c: jokers.pop(), r: out.at(-1).r + 1 });
+      out.push({ c, r: rank(c) });
+    }
+    while (jokers.length) out.at(-1).r < 13 ? out.push({ c: jokers.pop(), r: out.at(-1).r + 1 }) : out.unshift({ c: jokers.pop(), r: out[0].r - 1 });
+    return out.map(x => x.c);
+  };
+
+  // t is the table: { order, start, turn, hands, deck, pile, last, move }
+  const after = (order, id) => { const i = order.indexOf(id); return [...order.slice(i + 1), ...order.slice(0, i + 1)]; };
+  const deal = (order, start) => {
+    const t = { order, start, turn: start, hands: {}, deck: shuffle(newDeck()), pile: [], last: [], move: null };
+    const seats = [start, ...after(order, start).slice(0, -1)];
+    for (const id of order) t.hands[id] = [];
+    for (let i = 0; i < 5; i++) for (const id of seats) t.hands[id].push(t.deck.pop());
+    t.last = [t.deck.pop()];
+    return t;
+  };
+  // Put cards down, then take one: 'deck', or one of the cards the previous player put down.
+  const play = (t, id, cards, take) => {
+    if (t.turn !== id) throw Error("It isn't your turn.");
+    if (!Array.isArray(cards) || !cards.every(c => t.hands[id].includes(c)) || !kind(cards)) throw Error("Those cards can't go down together.");
+    if (take !== 'deck' && !t.last.includes(take)) throw Error('That card is gone.');
+    const down = arrange(cards), hand = t.hands[id].filter(c => !cards.includes(c));
+    t.pile.push(...t.last.filter(c => c !== take));
+    if (take === 'deck') {
+      if (!t.deck.length) { t.deck = shuffle(t.pile); t.pile = []; }
+      hand.push(t.deck.pop());
+    } else hand.push(take);
+    t.hands[id] = hand; t.last = down; t.move = { by: id, cards: down, took: take };
+    t.turn = after(t.order, id)[0];
+  };
+  // Who starts next: the caller if the call was good, else the lowest hand, nearest after the caller.
+  const winner = (t, caller, ok, face) => {
+    if (ok) return caller;
+    const low = Math.min(...t.order.map(id => sum(t.hands[id], face)));
+    return after(t.order, caller).find(id => sum(t.hands[id], face) === low);
+  };
+
+  // A simple computer player.
+  const think = (t, id, rules, face) => {
+    const h = t.hands[id], s = sum(h, face);
+    if (s <= rules.callMax && (s <= 3 || rnd(10) < 6)) return { k: 'call' };
+    let best = null;
+    for (let m = 1; m < 1 << h.length; m++) {
+      const cards = h.filter((_, i) => m >> i & 1);
+      if (!kind(cards)) continue;
+      const rest = h.filter(c => !cards.includes(c)), left = sum(rest, face);
+      for (const take of ['deck', ...t.last]) {
+        const cost = left + (take === 'deck' ? 6.5 : rest.some(c => rank(c) === rank(take)) ? value(take, face) * .3 : value(take, face)) + cards.filter(c => suit(c) === 'X').length * 3;
+        if (!best || cost < best.cost) best = { cost, k: 'play', cards, take };
+      }
+    }
+    return { k: 'play', cards: best.cards, take: best.take };
+  };
+
+  root.Dhumal = { suit, rank, value, sum, rnd, kind, arrange, newDeck, deal, play, winner, think };
+})(globalThis);

@@ -13,6 +13,12 @@ In this repository: **Settings > Pages > Deploy from a branch**, choose `main` a
 
 Games are saved on the device you play on. They don't sync between devices.
 
+## Online play
+
+One person creates a room and shares its 5-character code. Their phone is the host: it deals, checks every move and must keep the app open. Phones talk through two free public MQTT relays (broker.emqx.io and broker.hivemq.com), with messages encrypted between the host and each player. The relays come with no uptime promise. To use others, change `RELAYS` in `net.js`.
+
+`game.js` holds the card rules, `net.js` the connection and `online.js` the screens.
+
 ## Default rules
 
 - Out when over 100. Landing on exactly 100 resets to 75.

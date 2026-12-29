@@ -28,7 +28,7 @@ input,select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;p
 .err{color:var(--red);font-weight:700;margin:0}.err:empty{display:none}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
+</style><link rel="stylesheet" href="online.css"></head><body>
 <style>
 header{padding-top:env(safe-area-inset-top,0px);background:linear-gradient(#1c0a0e,#1c0a0e) top/100% env(safe-area-inset-top,0px) no-repeat}header svg{display:block;width:100%;height:42px}
 .top{max-width:760px;margin:auto;padding:16px 16px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -73,6 +73,7 @@ dialog::backdrop{background:#1c0a0ecc}.dlg{padding:20px 16px 0;display:grid;gap:
 </style>
 <main class="wrap" id="main"></main>
 <dialog id="dlg" aria-labelledby="dt"><div class="dlg" id="dbody"></div></dialog>
+<script src="game.js"></script><script src="net.js"></script><script src="online.js"></script>
 <script>
 {
 /*LOGIC*/
@@ -168,7 +169,7 @@ const rulesForm=R=>`<div class="seg"><button type="button" data-a="pre" data-v="
 <label class="ck">Wrong caller also adds their own hand<input type="checkbox" id="r-add" data-r="addHand"${R.addHand?' checked':''}></label>
 <label class="ck">A tie counts as a wrong call<input type="checkbox" id="r-tie" data-r="tieFails"${R.tieFails?' checked':''}></label>
 <label class="ck">Halve a score that lands exactly on the limit (if no reset is set) or on half of it<input type="checkbox" id="r-hal" data-r="halve"${R.halve?' checked':''}></label></div>`;
-const setupView=()=>{const s=S.setup;return`<section class="panel"><h2>Who's playing?</h2>${s.names.map((n,i)=>`<div class="seat"><span>${i+1}</span><input id="n${i}" data-n="${i}" maxlength="24" autocomplete="off" aria-label="Player ${i+1} name" placeholder="Player ${i+1}" value="${esc(n)}"><button data-a="up" data-v="${i}" aria-label="Move player ${i+1} up"${i?'':' disabled'}>↑</button><button data-a="rm" data-v="${i}" aria-label="Remove player ${i+1}"${s.names.length<3?' disabled':''}>×</button></div>`).join('')}
+const setupView=()=>{const s=S.setup;return`<section class="panel row"><div class="grow"><h2>Play online</h2>Deal real hands to friends on their own phones.</div><button class="gold" data-a="online">${DhumalOnline.active?'Return to room':'Play online'}</button></section><section class="panel"><h2>Keep score at the table</h2>${s.names.map((n,i)=>`<div class="seat"><span>${i+1}</span><input id="n${i}" data-n="${i}" maxlength="24" autocomplete="off" aria-label="Player ${i+1} name" placeholder="Player ${i+1}" value="${esc(n)}"><button data-a="up" data-v="${i}" aria-label="Move player ${i+1} up"${i?'':' disabled'}>↑</button><button data-a="rm" data-v="${i}" aria-label="Remove player ${i+1}"${s.names.length<3?' disabled':''}>×</button></div>`).join('')}
 ${s.names.length<8?'<p><button class="line" data-a="seat">Add player</button></p>':''}</section>
 <section class="panel"><h2>Rules</h2><p>House rules vary, so change anything that differs at your table.</p><div id="rf">${rulesForm(s.rules)}</div></section>
 <p class="err" id="serr" style="color:#fff"></p><button class="gold" style="min-height:56px;font-size:19px" data-a="start">Start game</button>`};
@@ -187,6 +188,8 @@ ${g.rounds.length?`<section class="panel"><h2>Rounds</h2><div class="scroll" tab
 <p id="save" role="status">${esc(saved)}</p>${t.win?'':'<div class="add"><button class="gold" data-a="round">Add round</button></div>'}`};
 const gamesView=()=>{const l=Object.values(S.games).sort((a,b)=>b.created-a.created);return`<section><h2 style="margin-bottom:12px">Past games</h2>${l.map(g=>{const w=tally(g).win;return`<button class="panel past" data-a="open" data-v="${esc(g.id)}">${esc(g.players.map(p=>p.name).join(', '))}<span>${w?esc(names(w))+' won':'In progress'}, ${g.rounds.length} rounds, ${esc(new Date(g.created).toLocaleDateString())}</span></button>`}).join('')||'<p>Finished games will be listed here.</p>'}</section>`};
 const render=()=>{
+ if(view==='online'){$('bnew').hidden=$('bgames').hidden=false;$('bnew').textContent='Keep score';return DhumalOnline.show(main)}
+ DhumalOnline.hide(main);
  if(view==='game'&&!G())view='setup';
  $('bnew').hidden=view==='setup'&&!G();$('bnew').textContent=view==='game'?'New game':G()?'Back to game':'New game';$('bgames').hidden=view==='games'||!Object.keys(S.games).length;
  main.innerHTML=view==='game'?gameView(G()):view==='games'?gamesView():setupView();
@@ -243,7 +246,8 @@ const nameErr=l=>l.length<2?'Add at least two names.':new Set(l.map(n=>n.toLower
 const startGame=(list,rules)=>{const g={id:uid(),created:Date.now(),updated:0,ended:false,rules:cleanRules(rules),players:list.map((name,i)=>({id:'p'+i,name,join:0,start:0})),rounds:[]};S.cur=g.id;view='game';commit(g);scrollTo(0,0)};
 
 const A={
- new(){view=view==='game'||!G()?'setup':'game';if(view==='setup'&&G()){S.setup={names:G().players.map(p=>p.name),rules:clone(G().rules)}}render()},
+ online(){view='online';render();scrollTo(0,0)},
+ new(){if(view==='online'){view=G()?'game':'setup';return render()}view=view==='game'||!G()?'setup':'game';if(view==='setup'&&G()){S.setup={names:G().players.map(p=>p.name),rules:clone(G().rules)}}render()},
  games(){view='games';render()},open(v){S.cur=v;view='game';keep();render();scrollTo(0,0)},
  seat(){S.setup.names.push('');keep();render();$('n'+(S.setup.names.length-1)).focus()},
  rm(v){S.setup.names.splice(v,1);keep();render()},up(v){const n=S.setup.names;[n[v-1],n[v]]=[n[v],n[v-1]];keep();render()},
@@ -284,6 +288,9 @@ dlg.addEventListener('close',()=>{S.draft=null;O=null;E=null;keep()});
 
 /* start */
 if(G())view='game';
+const joined=DhumalOnline.init({esc,tally,FACE,cleanRules,cleanGame,rulesForm,setupRules:()=>S.setup.rules,
+ keepGame(g){if(S.games[g.id]||S.del[g.id])return;S.games[g.id]={...clone(g),updated:Date.now(),_d:1};keep();push(g.id)}});
+if(joined&&!S.draft)view='online';
 const boot=d=>{if(S.draft)S.draft.over||={};if(d){if(d.S&&d.S.games)S={...S,...d.S};if(d.view)view=d.view}render();if(S.draft&&G()&&S.draft.g===S.cur){view='game';render();openRound()}else S.draft=null};
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({S:clone(S),view}));
@@ -296,7 +303,7 @@ if(hot?.ready)hot.ready(boot);else boot(hot?.data);
   for(const x of s.docs){const id=x.id;seen[id]=1;if(S.del[id])continue;const l=S.games[id],r=cleanGame(id,x.data());if(!l||(r.updated>l.updated)||(!l._d&&r.updated!==l.updated))S.games[id]=r}
   if(!s.metadata?.fromCache)for(const id in S.games)if(!seen[id]&&!S.games[id]._d&&!busy[id])delete S.games[id];
   if(!s.metadata?.fromCache)for(const id in S.del)seen[id]?drop(id):delete S.del[id];
-  if(!G()&&!touched){const l=Object.values(S.games).filter(g=>!tally(g).win).sort((a,b)=>b.updated-a.updated)[0];if(l){S.cur=l.id;view='game'}}
+  if(view!=='online'&&!G()&&!touched){const l=Object.values(S.games).filter(g=>!tally(g).win).sort((a,b)=>b.updated-a.updated)[0];if(l){S.cur=l.id;view='game'}}
   keep();if(!saved)note('Saved to your account.');
   const f=document.activeElement;if(!(view==='setup'&&main.contains(f)&&f.matches('input,select')))render();
   for(const id in S.games)if(S.games[id]._d)push(id);
