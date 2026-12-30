@@ -28,7 +28,7 @@ input,select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;p
 .err{color:var(--red);font-weight:700;margin:0}.err:empty{display:none}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style><link rel="stylesheet" href="online.css"></head><body>
+</style><link rel="stylesheet" href="online.css?v=7"></head><body>
 <style>
 header{padding-top:env(safe-area-inset-top,0px);background:linear-gradient(#1c0a0e,#1c0a0e) top/100% env(safe-area-inset-top,0px) no-repeat}header svg{display:block;width:100%;height:42px}
 .top{max-width:760px;margin:auto;padding:16px 16px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -73,7 +73,7 @@ dialog::backdrop{background:#1c0a0ecc}.dlg{padding:20px 16px 0;display:grid;gap:
 </style>
 <main class="wrap" id="main"></main>
 <dialog id="dlg" aria-labelledby="dt"><div class="dlg" id="dbody"></div></dialog>
-<script src="game.js"></script><script src="boom.js"></script><script src="net.js"></script><script src="online.js"></script>
+<script src="game.js?v=7"></script><script src="boom.js?v=7"></script><script src="net.js?v=7"></script><script src="online.js?v=7"></script>
 <script>
 {
 /*LOGIC*/
@@ -119,11 +119,13 @@ const tally=g=>{
  if(!win&&g.ended&&alive.length){const m=Math.min(...alive.map(p=>tot[p.id]));win=alive.filter(p=>tot[p.id]===m)}
  return{tot,out,rows,win,alive,fixes};
 };
+const streak=(g,id)=>{const w=tally(g).rows;let n=0;for(let i=g.rounds.length-1;i>=0&&g.rounds[i].caller===id&&!w[i].ok&&!w[i].skip;i--)n++;return n};
 /*END*/
 const $=i=>document.getElementById(i),main=$('main'),dlg=$('dlg'),dbody=$('dbody');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const clone=o=>JSON.parse(JSON.stringify(o)),KEY='dhumbal-v1';
+const VERSION='7';
 const names=a=>a.map(p=>p.name).join(' and ');
 const num=(v,d,lo=0,hi=9999)=>v===''||v==null||!isFinite(v)?d:Math.min(hi,Math.max(lo,Math.round(+v)));
 const cleanRules=(r={})=>{const d=PRE.nepal;return{callMax:num(r.callMax,d.callMax),penalty:num(r.penalty,d.penalty),addHand:r.addHand!==false,others:['none','hand','higher'].includes(r.others)?r.others:'higher',tieFails:r.tieFails!==false,limit:num(r.limit,d.limit,1),halve:!!r.halve,face:FACE[r.face]?r.face:'up',reset:r.reset===''||r.reset==null?null:num(r.reset,null),winner:r.winner==='hand'?'hand':'zero',rv:[2,3].includes(r.rv)?r.rv:1}};
@@ -175,7 +177,7 @@ const rulesForm=R=>`<div class="seg"><button type="button" data-a="pre" data-v="
 const setupView=()=>{const s=S.setup;return`<section class="panel row"><div class="grow"><h2>Play online</h2>Deal real hands to friends on their own phones.</div><button class="gold" data-a="online">${DhumalOnline.active?'Return to room':'Play online'}</button></section><section class="panel"><h2>Keep score at the table</h2>${s.names.map((n,i)=>`<div class="seat"><span>${i+1}</span><input id="n${i}" data-n="${i}" maxlength="24" autocomplete="off" aria-label="Player ${i+1} name" placeholder="Player ${i+1}" value="${esc(n)}"><button data-a="up" data-v="${i}" aria-label="Move player ${i+1} up"${i?'':' disabled'}>↑</button><button data-a="rm" data-v="${i}" aria-label="Remove player ${i+1}"${s.names.length<3?' disabled':''}>×</button></div>`).join('')}
 ${s.names.length<8?'<p><button class="line" data-a="seat">Add player</button></p>':''}</section>
 <section class="panel"><h2>Rules</h2><p>House rules vary, so change anything that differs at your table.</p><div id="rf">${rulesForm(s.rules)}</div></section>
-<p class="err" id="serr" style="color:#fff"></p><button class="gold" style="min-height:56px;font-size:19px" data-a="start">Start game</button>`};
+<p class="err" id="serr" style="color:#fff"></p><button class="gold" style="min-height:56px;font-size:19px" data-a="start">Start game</button><p style="margin:0;font-size:14px;color:var(--soft)">Version ${VERSION}</p>`};
 const gameView=g=>{
  const t=tally(g),R=g.rules,order=[...g.players].sort((a,b)=>(a.id in t.out)-(b.id in t.out)||t.tot[a.id]-t.tot[b.id]);
  const last=t.rows.at(-1),lr=g.rounds.at(-1);let msg='';
@@ -271,7 +273,7 @@ const A={
  clr(){if(E){E.val=null;return drawFix()}delete S.draft[S.draft.pts?'over':'hands'][S.draft.sel];S.draft.fresh=true;preview()},
  next(){const g=G(),d=S.draft;if(!d.act.every(id=>d.hands[id]!=null))return goNext();if(!d.caller)return;
   const r={caller:d.caller,hands:{},over:d.over};for(const id of d.act)r.hands[id]=d.hands[id];const isNew=d.i>=g.rounds.length;g.rounds[Math.min(d.i,g.rounds.length)]=r;dlg.close();commit(g);
-  const row=tally(g).rows.at(-1),nm=id=>g.players.find(p=>p.id===id).name;if(isNew&&!row.ok&&!row.skip){const by=[...row.beat].sort((a,b)=>r.hands[a.id]-r.hands[b.id]);DhumalBoom.caught({caller:{name:nm(r.caller),sum:r.hands[r.caller]},by:{name:by[0].name,sum:r.hands[by[0].id]},names:names(by),points:row.pts[r.caller],you:''})}},
+  const row=tally(g).rows.at(-1),nm=id=>g.players.find(p=>p.id===id).name;if(isNew&&!row.ok&&!row.skip){const by=[...row.beat].sort((a,b)=>r.hands[a.id]-r.hands[b.id]);DhumalBoom.caught({caller:{name:nm(r.caller),sum:r.hands[r.caller]},by:{name:by[0].name,sum:r.hands[by[0].id]},names:names(by),points:row.pts[r.caller],again:streak(g,r.caller)>1,you:''})}},
  close(){dlg.close()},
  undo(){const g=G();g.rounds.pop();g.ended=false;g.adj=(g.adj||[]).filter(a=>a.at<=g.rounds.length);for(const p of g.players)p.join=Math.min(p.join,g.rounds.length);commit(g)},
  end(){const g=G();g.ended=true;commit(g);scrollTo(0,0)},resume(){const g=G();g.ended=false;commit(g)},
@@ -292,7 +294,7 @@ dlg.addEventListener('close',()=>{S.draft=null;O=null;E=null;keep()});
 
 /* start */
 if(G())view='game';
-const joined=DhumalOnline.init({esc,tally,FACE,cleanRules,cleanGame,rulesForm,setupRules:()=>S.setup.rules,
+const joined=DhumalOnline.init({esc,tally,streak,FACE,cleanRules,cleanGame,rulesForm,setupRules:()=>S.setup.rules,
  keepGame(g){if(S.games[g.id]||S.del[g.id])return;S.games[g.id]={...clone(g),updated:Date.now(),_d:1};keep();push(g.id)}});
 if(joined&&!S.draft)view='online';
 const boot=d=>{if(S.draft)S.draft.over||={};if(d){if(d.S&&d.S.games)S={...S,...d.S};if(d.view)view=d.view}render();if(S.draft&&G()&&S.draft.g===S.cur){view='game';render();openRound()}else S.draft=null};
@@ -314,5 +316,10 @@ if(hot?.ready)hot.ready(boot);else boot(hot?.data);
  },()=>note('Saved on this device only.'));
 })();
 }
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator){
+ // When a new version has been saved in full, restart into it. Games are saved, so nothing is lost.
+ const had=!!navigator.serviceWorker.controller;let once=false;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!once){once=true;location.reload()}});
+ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{});
+}
 </script></body></html>

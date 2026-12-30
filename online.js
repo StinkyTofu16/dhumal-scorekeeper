@@ -18,12 +18,12 @@
 
   /* ---------- host ---------- */
   const freeName = n => { n = String(n || 'Player').trim().slice(0, 20) || 'Player'; let m = n, i = 2; while (R.seats.some(s => s.name.toLowerCase() === m.toLowerCase())) m = n + ' ' + i++; return m; };
-  const addSeat = (name, tok, bot) => { let k = 0; while (R.seats.some(s => s.id === 'p' + k)) k++; const s = { id: 'p' + k, name: freeName(name), tok, bot: !!bot, auto: false, on: true }; R.seats.push(s); return s; };
+  const addSeat = (name, tok, bot) => { let k = 0; while (R.seats.some(s => s.id === 'p' + k)) k++; const s = { id: 'p' + k, name: freeName(name), tok, bot: !!bot, level: bot === 'hard' ? 'hard' : 'normal', auto: false, on: true }; R.seats.push(s); return s; };
   const viewFor = id => {
     const t = R.t, open = R.phase === 'reveal' || R.phase === 'over';
     return {
       v: R.v, m: R.m, code: R.code, you: id, phase: R.phase, g: R.g, starter: R.starter,
-      seats: R.seats.map(s => ({ id: s.id, name: s.name, bot: s.bot, auto: s.auto, on: s.on, host: s.id === 'p0' })),
+      seats: R.seats.map(s => ({ id: s.id, name: s.name, bot: s.bot, level: s.level, auto: s.auto, on: s.on, host: s.id === 'p0' })),
       t: t && { order: t.order, start: t.start, turn: t.turn, last: t.last, deck: t.deck.length, move: t.move, counts: Object.fromEntries(t.order.map(p => [p, t.hands[p].length])), hand: t.hands[id] || [], hands: open ? t.hands : null }
     };
   };
@@ -34,7 +34,7 @@
     take(viewFor('p0'));
     clearTimeout(botTimer);
     const s = R.phase === 'play' && seat(R.t.turn);
-    if (s && (s.bot || s.auto)) { const m = R.m; botTimer = setTimeout(() => R && R.m === m && act(s.id, D.think(R.t, s.id, R.g.rules, face())), root.DHUMAL_FAST || 1500); }
+    if (s && (s.bot || s.auto)) { const m = R.m; botTimer = setTimeout(() => R && R.m === m && act(s.id, (s.bot && s.level === 'hard' ? D.thinkHard : D.think)(R.t, s.id, R.g.rules, face())), root.DHUMAL_FAST || 1500); }
   };
   const newRound = () => {
     const alive = H.tally(R.g).alive.map(p => p.id);
@@ -139,7 +139,7 @@
     if (s.ok) return B.won(nameOf(r.caller), r.caller === me);
     const by = [...s.beat].sort((a, b) => r.hands[a.id] - r.hands[b.id]), who = s.beat.some(p => p.id === me) ? me : by[0].id;
     const one = id => ({ name: id === me ? 'You' : nameOf(id), sum: r.hands[id], cards: order(t.hands?.[id] || []).map(c => card(c)) });
-    B.caught({ caller: one(r.caller), by: one(who), names: list(by.map(p => p.name)), points: s.pts[r.caller], you: r.caller === me ? 'caller' : who === me ? 'catcher' : '' });
+    B.caught({ caller: one(r.caller), by: one(who), names: list(by.map(p => p.name)), points: s.pts[r.caller], again: H.streak(view.g, r.caller) > 1, you: r.caller === me ? 'caller' : who === me ? 'catcher' : '' });
   };
   const end = () => { B.clear(); clearInterval(ticker); clearTimeout(botTimer); net?.end(); net = null; sess = R = view = null; up = false; heard = 0; sel.clear(); taking = false; fresh = null; peers.clear(); kicked.clear(); save(); try { keepAwake?.release(); } catch { } keepAwake = null; };
   const awake = async () => { try { if (sess && shown && !keepAwake && navigator.wakeLock) { keepAwake = await navigator.wakeLock.request('screen'); keepAwake.addEventListener('release', () => { keepAwake = null; }); } } catch { } };
@@ -163,13 +163,13 @@
 <label class="fld">Your name<input id="o-name" maxlength="20" autocomplete="nickname" value="${esc(myName())}"></label>
 <button class="gold big full" data-o="create">Create a room</button></section>
 <section class="panel"><h2>Join a room</h2><label class="fld">Room code<input id="o-code" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(joining)}"></label><button class="line big full" data-o="join">Join</button></section><p class="onote" role="alert">${esc(note)}</p>`;
-  const seats = () => view.seats.map(s => `<li><span class="dot ${s.on || s.bot ? 'on' : ''}"></span><b>${esc(s.name)}</b><small>${s.id === view.you ? 'You' : s.bot ? 'Computer' : s.host ? 'Host' : s.on ? 'Here' : 'Away'}</small>${R && s.id !== 'p0' ? `<button data-o="kick" data-v="${s.id}" aria-label="Remove ${esc(s.name)}">×</button>` : ''}</li>`).join('');
+  const seats = () => view.seats.map(s => `<li><span class="dot ${s.on || s.bot ? 'on' : ''}"></span><b>${esc(s.name)}</b><small>${s.id === view.you ? 'You' : s.bot ? R ? '' : s.level === 'hard' ? 'Computer, hard' : 'Computer, normal' : s.host ? 'Host' : s.on ? 'Here' : 'Away'}</small>${R && s.bot ? `<button class="lv" data-o="level" data-v="${s.id}" aria-label="${esc(s.name)} plays ${s.level === 'hard' ? 'hard' : 'normal'}. Change level">${s.level === 'hard' ? 'Hard' : 'Normal'}</button>` : ''}${R && s.id !== 'p0' ? `<button data-o="kick" data-v="${s.id}" aria-label="Remove ${esc(s.name)}">×</button>` : ''}</li>`).join('');
   const lobby = () => `<section class="panel"><p class="mid">Room code</p><p class="code num">${esc(view.code)}</p><button class="line full" data-o="share">Share the invite link</button></section>
 <section class="panel"><h2>Players</h2><ul class="seats" id="o-seats"></ul><div id="o-more"></div></section>
 ${R ? `<details class="panel" id="o-rules"><summary>Rules</summary><div id="rf">${H.rulesForm(H.setupRules())}</div></details>` : ''}<p class="onote" role="status" id="o-note"></p><div id="o-go"></div><button class="line" data-o="leave">${R ? 'Close the room' : 'Leave the room'}</button>`;
   const patchLobby = () => {
     document.getElementById('o-seats').innerHTML = seats();
-    document.getElementById('o-more').innerHTML = R && view.seats.length < 8 ? '<button class="line" data-o="bot">Add a computer player</button>' : '';
+    document.getElementById('o-more').innerHTML = R && view.seats.length < 8 ? '<p>Add a computer player</p><div class="row"><button class="line grow" data-o="bot" data-v="normal">Normal</button><button class="line grow" data-o="bot" data-v="hard">Hard</button></div>' : '';
     document.getElementById('o-note').textContent = note || status();
     document.getElementById('o-go').innerHTML = R ? `<button class="gold big full" data-o="begin"${view.seats.length < 2 ? ' disabled' : ''}>${view.seats.length < 2 ? 'Waiting for players' : 'Deal the cards'}</button>` : '<p>The host will start the game.</p>';
   };
@@ -226,7 +226,8 @@ ${mine ? `<div class="row acts">${taking ? '<button class="line grow big" data-o
       try { if (navigator.share) return await navigator.share({ title: 'Dhumal', text, url }); } catch (e) { if (e.name === 'AbortError') return; }
       try { await navigator.clipboard.writeText(text + '\n' + url); b.textContent = 'Copied'; } catch { b.textContent = 'Share the code instead'; }
     },
-    bot() { const used = R.seats.map(s => s.name); addSeat(['Maya', 'Kiran', 'Sita', 'Ramesh', 'Gita', 'Hari', 'Anu'].find(n => !used.includes(n)) || 'Computer', null, true); sync(); },
+    level(v) { const s = seat(v); if (s?.bot) { s.level = s.level === 'hard' ? 'normal' : 'hard'; sync(); } },
+    bot(v) { const used = R.seats.map(s => s.name); addSeat(['Maya', 'Kiran', 'Sita', 'Ramesh', 'Gita', 'Hari', 'Anu'].find(n => !used.includes(n)) || 'Computer', null, v); sync(); },
     kick(v) { const s = seat(v); if (s?.tok) { kicked.add(s.tok); const p = peers.get(s.tok); if (p) net?.send(p.p, { t: 'no', why: 'The host removed you from this room.' }); peers.delete(s.tok); } R.seats = R.seats.filter(q => q !== s); sync(); },
     begin() { if (R.seats.length > 1) begin(); }, again() { R.phase = 'lobby'; R.t = R.g = null; R.seats = R.seats.filter(s => !s.auto); sync(true); },
     auto(v) { const s = seat(v); if (s && !s.on) { s.auto = true; sync(true); } },

@@ -56,6 +56,11 @@
       if (!t.deck.length) { t.deck = shuffle(t.pile); t.pile = []; }
       hand.push(t.deck.pop());
     } else hand.push(take);
+    // Cards taken from the table are public: everyone saw who picked them up.
+    const known = t.known ||= {};
+    known[id] = (known[id] || []).filter(c => !cards.includes(c));
+    if (take !== 'deck') known[id].push(take);
+    t.turns = (t.turns || 0) + 1;
     t.hands[id] = hand; t.last = down; t.move = { by: id, cards: down, took: take };
     t.turn = after(t.order, id)[0];
   };
@@ -83,5 +88,44 @@
     return { k: 'play', cards: best.cards, take: best.take };
   };
 
-  root.Dhumal = { suit, rank, value, sum, rnd, kind, arrange, newDeck, deal, play, winner, think };
+  // Every way of putting cards down from a hand, with what is left.
+  const plays = h => {
+    const out = [];
+    for (let m = 1; m < 1 << h.length; m++) { const cards = h.filter((_, i) => m >> i & 1); if (kind(cards)) out.push({ cards, rest: h.filter((_, i) => !(m >> i & 1)) }); }
+    return out;
+  };
+  // A stronger computer player. It uses only what a person at the table could know:
+  // its own hand, what has been put down, how many cards others hold and which ones they picked up.
+  const TUNE = { now: .12, next: .88, gift: .2, call: .45 };
+  const thinkHard = (t, id, rules, face, K = TUNE) => {
+    const h = t.hands[id], mine = sum(h, face), foes = t.order.filter(p => p !== id), known = p => (t.known?.[p] || []).filter(c => t.hands[p].includes(c));
+    const gone = new Set([...h, ...t.pile, ...t.last, ...foes.flatMap(known)]);
+    const unseen = newDeck().filter(c => !gone.has(c)), vals = unseen.map(c => value(c, face));
+    if (mine <= rules.callMax) {
+      // Guess the other hands many times over and call only when it usually holds up.
+      const pick = Math.min(3, 1 + Math.floor((t.turns || 0) / t.order.length / 2)), N = 300; // hands get lower as the round goes on
+      let good = 0;
+      for (let n = 0; n < N; n++) good += foes.every(p => {
+        const k = known(p); let s = sum(k, face);
+        for (let i = t.hands[p].length - k.length; i > 0; i--) { let v = 99; for (let j = 0; j < pick; j++) v = Math.min(v, vals.length ? vals[rnd(vals.length)] : 6); s += v; }
+        return rules.tieFails ? s > mine : s >= mine;
+      });
+      if (good / N >= K.call) return { k: 'call' };
+    }
+    // How good a hand is: its points now, and the points left after the best cards go down next turn.
+    const worth = x => K.now * sum(x, face) + K.next * Math.min(...plays(x).map(p => sum(p.rest, face)));
+    const next = after(t.order, id)[0], held = known(next);
+    let best = null;
+    for (const { cards, rest } of plays(h)) {
+      // Avoid handing the next player a low card, or a match for one they picked up.
+      const gift = K.gift * Math.max(...cards.map(c => Math.max(0, 5 - value(c, face)) + (held.some(k => rank(k) === rank(c)) ? 4 : 0)));
+      for (const take of ['deck', ...t.last]) {
+        const w = take === 'deck' ? (unseen.length ? unseen.reduce((a, c) => a + worth([...rest, c]), 0) / unseen.length : 6) : worth([...rest, take]);
+        if (!best || w + gift < best.cost) best = { cost: w + gift, cards, take };
+      }
+    }
+    return { k: 'play', cards: best.cards, take: best.take };
+  };
+
+  root.Dhumal = { suit, rank, value, sum, rnd, kind, arrange, newDeck, deal, play, winner, think, thinkHard };
 })(globalThis);
