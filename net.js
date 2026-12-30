@@ -1,7 +1,8 @@
 // Passes messages between phones through public MQTT relays. There is no server of our own.
 // Every message between the host and a player is encrypted for those two only.
 (root => {
-  const RELAYS = root.DHUMAL_RELAYS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+  // Some networks only allow the normal web port, 443, so the list includes one relay that uses it.
+  const RELAYS = root.DHUMAL_RELAYS || ['wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
   const te = new TextEncoder(), td = new TextDecoder();
   const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u))), un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -20,7 +21,8 @@
       let ws; this.buf = new Uint8Array(0);
       try { ws = this.ws = new WebSocket(this.url, 'mqtt'); } catch { return this.retry(); }
       ws.binaryType = 'arraybuffer';
-      const slow = setTimeout(() => ws.close(), 10000);
+      const lost = () => { clearTimeout(slow); if (this.ws !== ws) return; clearInterval(this.beat); this.ws = null; this.up = false; try { ws.close(); } catch { } this.onstate(); this.retry(); };
+      const slow = setTimeout(lost, 9000); // iPhones can leave a connection hanging without reporting it
       ws.onopen = () => this.send(0x10, [...this.str('MQTT'), 4, 2, 0, 60, ...this.str('dh' + hex(8))]);
       ws.onmessage = e => {
         this.heard = Date.now();
@@ -31,21 +33,21 @@
           if (this.buf.length < i + n) return;
           const type = this.buf[0] >> 4, p = this.buf.slice(i, i + n); this.buf = this.buf.slice(i + n);
           if (type === 2) {
-            if (p[1]) return ws.close();
+            if (p[1]) return lost();
             clearTimeout(slow); this.wait = 1000; this.up = true;
             this.send(0x82, [0, 1, ...this.topics.flatMap(t => [...this.str(t), 0])]);
             clearInterval(this.beat);
-            this.beat = setInterval(() => Date.now() - this.heard > 50000 ? ws.close() : this.send(0xc0, []), 20000);
+            this.beat = setInterval(() => Date.now() - this.heard > 50000 ? lost() : this.send(0xc0, []), 20000);
             this.onstate();
           } else if (type === 3) { const l = p[0] << 8 | p[1]; this.onmsg(td.decode(p.slice(2, 2 + l)), td.decode(p.slice(2 + l))); }
         }
       };
-      ws.onclose = () => { clearTimeout(slow); clearInterval(this.beat); if (this.ws !== ws) return; this.up = false; this.onstate(); this.retry(); };
+      ws.onclose = lost;
     }
     retry() { if (this.dead) return; clearTimeout(this.again); this.again = setTimeout(() => this.open(), this.wait); this.wait = Math.min(this.wait * 1.7, 10000); }
-    wake() { if (this.dead || this.up && Date.now() - this.heard < 25000) return; clearTimeout(this.again); this.wait = 1000; const old = this.ws; this.up = false; this.open(); try { old?.close(); } catch { } }
+    wake() { if (this.dead || this.up && Date.now() - this.heard < 25000) return; clearTimeout(this.again); this.wait = 1000; clearInterval(this.beat); const old = this.ws; this.up = false; this.open(); try { old?.close(); } catch { } }
     pub(topic, text) { if (this.up) this.send(0x30, [...this.str(topic), ...te.encode(text)]); }
-    end() { this.dead = true; clearTimeout(this.again); clearInterval(this.beat); try { this.ws?.close(); } catch { } }
+    end() { this.dead = true; clearTimeout(this.again); clearInterval(this.beat); const old = this.ws; this.ws = null; this.up = false; try { old?.close(); } catch { } }
   }
 
   const keys = () => crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey']);

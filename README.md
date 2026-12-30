@@ -15,7 +15,7 @@ Games are saved on the device you play on. They don't sync between devices.
 
 ## Online play
 
-One person creates a room and shares its 5-character code. Their phone is the host: it deals, checks every move and must keep the app open. Phones talk through two free public MQTT relays (broker.emqx.io and broker.hivemq.com), with messages encrypted between the host and each player. The relays come with no uptime promise. To use others, change `RELAYS` in `net.js`.
+One person creates a room and shares its 5-character code. Their phone is the host: it deals, checks every move and must keep the app open. Phones talk through four free public MQTT relays at once, and any one they share is enough, with messages encrypted between the host and each player. The relays come with no uptime promise. To use others, change `RELAYS` in `net.js`.
 
 `game.js` holds the card rules, `net.js` the connection and `online.js` the screens.
 

@@ -3,7 +3,7 @@
 (root => {
   const D = root.Dhumal, N = root.DhumalNet, KEY = 'dhumal-online-1';
   let H, box, sess = null, R = null, net = null, view = null;      // H: helpers from the scorekeeper. R: the room, on the host only.
-  let up = false, heard = 0, note = '', sel = new Set(), taking = false, fresh = null, joining = '', shown = false;
+  let up = false, since = 0, heard = 0, note = '', sel = new Set(), taking = false, fresh = null, joining = '', shown = false;
   const peers = new Map(), kicked = new Set();
   let ticker, botTimer, keepAwake;
   const esc = s => H.esc(s);
@@ -82,12 +82,12 @@
   const watch = () => {
     let ch = false;
     for (const s of R.seats) if (s.tok) { const on = Date.now() - (peers.get(s.tok)?.seen || 0) < 13000; if (s.on !== on) { s.on = on; ch = true; } }
-    if (ch) sync();
+    if (ch) sync(); else if (!up) draw();
   };
   const startHost = async () => {
     peers.clear(); clearInterval(ticker); ticker = setInterval(watch, 3000);
-    const mine = R; let n = null;
-    try { n = await N.host(R.code, { msg: onGuest, state: u => { up = u; draw(); } }); } catch { }
+    const mine = R; since = Date.now(); let n = null;
+    try { n = await N.host(R.code, { msg: onGuest, state: u => { if (up && !u) since = Date.now(); up = u; draw(); } }); } catch { }
     if (R !== mine) return n?.end();
     net = n; sync();
   };
@@ -95,11 +95,11 @@
   /* ---------- player ---------- */
   const hi = () => net?.send({ t: 'hi', tok: sess.tok, name: sess.name, v: view?.v ?? -1, n: N.hex(4) });
   const startGuest = async () => {
-    const mine = sess; clearInterval(ticker);
+    const mine = sess; since = Date.now(); clearInterval(ticker);
     let n = null;
     try {
       n = await N.guest(sess.code, {
-        found: () => setTimeout(hi), alive: () => { const lost = !hostHere(); heard = Date.now(); if (lost) draw(); }, state: u => { up = u; draw(); },
+        found: () => setTimeout(hi), alive: () => { const lost = !hostHere(); heard = Date.now(); if (lost) draw(); }, state: u => { if (up && !u) since = Date.now(); up = u; draw(); },
         msg: x => {
           heard = Date.now();
           if (x.t === 'view') take(x.view);
@@ -109,7 +109,7 @@
       });
     } catch { }
     if (sess !== mine) return n?.end();
-    net = n; ticker = setInterval(() => { hi(); if (!hostHere()) draw(); }, 4000);
+    net = n; ticker = setInterval(() => { hi(); if (!up || !hostHere()) draw(); }, 4000);
   };
   const hostHere = () => !!R || Date.now() - heard < 12000;
   const doIt = a => {
@@ -146,8 +146,9 @@
   const status = () => {
     if (!sess) return '';
     const others = R ? R.seats.some(s => s.tok) || R.phase === 'lobby' : true;
-    if (!up && others) return R && R.phase === 'lobby' ? 'Connecting. Others can join once this is online.' : 'No connection. Trying again.';
-    if (!R && !hostHere()) return view ? 'Waiting for the host. Their phone may be locked.' : `Looking for room ${sess.code}.`;
+    if (!up && others) return Date.now() - since < 12000 ? 'Connecting.' : 'Still can\'t connect. This network may be blocking the game. Try switching between Wi-Fi and mobile data. It keeps trying by itself.';
+    if (R && R.phase === 'lobby') return 'Online. Others can join now.';
+    if (!R && !hostHere()) return view ? 'Waiting for the host. Their phone may be locked.' : `Connected. Looking for room ${sess.code}. The host needs to have the app open on screen.`;
     return '';
   };
   const entry = () => `<section class="panel"><h2>Play online</h2><p>Everyone opens this app on their own phone. One person creates a room and shares its code.</p>
