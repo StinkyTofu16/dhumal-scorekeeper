@@ -1,6 +1,7 @@
 // The rules of Dhumal, with no screen or network code. Runs in the browser and in Node.
 // A card is a suit letter and a rank, such as S1 (ace of spades) or D13. Jokers are X1 and X2.
 (root => {
+  const HAND = 4; // cards dealt to each player
   const suit = c => c[0], rank = c => suit(c) === 'X' ? 0 : +c.slice(1);
   const value = (c, face = [11, 12, 13]) => { const r = rank(c); return r > 10 ? face[r - 11] : r; };
   const sum = (cards, face) => cards.reduce((a, c) => a + value(c, face), 0);
@@ -40,7 +41,7 @@
     const t = { order, start, turn: start, hands: {}, deck: shuffle(newDeck()), pile: [], last: [], move: null };
     const seats = [start, ...after(order, start).slice(0, -1)];
     for (const id of order) t.hands[id] = [];
-    for (let i = 0; i < 5; i++) for (const id of seats) t.hands[id].push(t.deck.pop());
+    for (let i = 0; i < HAND; i++) for (const id of seats) t.hands[id].push(t.deck.pop());
     t.last = [t.deck.pop()];
     return t;
   };
