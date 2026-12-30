@@ -1,7 +1,7 @@
 // Online play: rooms, the table screen, and keeping every phone in step.
 // The phone that opens the room is the host. It deals, checks every move and sends each player only their own hand.
 (root => {
-  const D = root.Dhumal, N = root.DhumalNet, KEY = 'dhumal-online-1';
+  const D = root.Dhumal, N = root.DhumalNet, B = root.DhumalBoom, KEY = 'dhumal-online-1';
   let H, box, sess = null, R = null, net = null, view = null;      // H: helpers from the scorekeeper. R: the room, on the host only.
   let up = false, since = 0, heard = 0, note = '', sel = new Set(), taking = false, fresh = null, joining = '', shown = false;
   const peers = new Map(), kicked = new Set();
@@ -132,8 +132,16 @@
     }
     if (v.phase === 'over' && v.g) H.keepGame(v.g);
     draw();
+    if (v.phase === 'play') B.clear(); else if (old?.phase === 'play' && v.t && v.g && shown) moment();
   };
-  const end = () => { clearInterval(ticker); clearTimeout(botTimer); net?.end(); net = null; sess = R = view = null; up = false; heard = 0; sel.clear(); taking = false; fresh = null; peers.clear(); kicked.clear(); save(); try { keepAwake?.release(); } catch { } keepAwake = null; };
+  const moment = () => {
+    const t = view.t, r = view.g.rounds.at(-1), s = H.tally(view.g).rows.at(-1), me = view.you;
+    if (s.ok) return B.won(nameOf(r.caller), r.caller === me);
+    const by = [...s.beat].sort((a, b) => r.hands[a.id] - r.hands[b.id]), who = s.beat.some(p => p.id === me) ? me : by[0].id;
+    const one = id => ({ name: id === me ? 'You' : nameOf(id), sum: r.hands[id], cards: order(t.hands?.[id] || []).map(c => card(c)) });
+    B.caught({ caller: one(r.caller), by: one(who), names: list(by.map(p => p.name)), points: s.pts[r.caller], you: r.caller === me ? 'caller' : who === me ? 'catcher' : '' });
+  };
+  const end = () => { B.clear(); clearInterval(ticker); clearTimeout(botTimer); net?.end(); net = null; sess = R = view = null; up = false; heard = 0; sel.clear(); taking = false; fresh = null; peers.clear(); kicked.clear(); save(); try { keepAwake?.release(); } catch { } keepAwake = null; };
   const awake = async () => { try { if (sess && shown && !keepAwake && navigator.wakeLock) { keepAwake = await navigator.wakeLock.request('screen'); keepAwake.addEventListener('release', () => { keepAwake = null; }); } } catch { } };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { net?.wake(); awake(); if (sess && !R) setTimeout(hi, 1200); } });
 
@@ -186,7 +194,7 @@ ${mine ? `<div class="row acts">${taking ? '<button class="line grow big" data-o
   };
   const reveal = () => {
     const t = view.t, g = view.g, s = H.tally(g), row = s.rows.at(-1), r = g.rounds.at(-1), over = view.phase === 'over', c = nameOf(r.caller);
-    const line = row.ok ? `${c} called with ${r.hands[r.caller]} and won the round.` : `${c} called with ${r.hands[r.caller]} and was caught by ${list(row.beat.map(p => p.name))}.`;
+    const line = row.ok ? `${c} called with ${r.hands[r.caller]} and won the round.` : `${c} called with ${r.hands[r.caller]} and was dhumalled by ${list(row.beat.map(p => p.name))}.`;
     const extra = [row.reset?.length && `${list(row.reset.map(p => p.name))} hit ${g.rules.limit} exactly and reset to ${g.rules.reset}.`, ...t.order.filter(id => s.out[id] === g.rounds.length - 1).map(id => `${nameOf(id)} is out.`), !over && `${nameOf(view.starter)} goes first next round.`].filter(Boolean).join(' ');
     return `<section class="win"><h2>${over ? `${esc(list(s.win.map(p => p.name)))} ${s.win.length > 1 ? 'win' : 'wins'} the game` : `Round ${g.rounds.length}`}</h2><p style="margin-bottom:0">${esc(line + ' ' + extra)}</p></section>
 <section>${[...t.order].sort((a, b) => r.hands[a] - r.hands[b]).map(id => `<div class="panel rv"><div class="row"><h3 class="grow">${esc(nameOf(id))}</h3><span><b class="num">+${row.pts[id]}</b> <small>${s.tot[id]} total</small></span></div><div class="small">${order(t.hands?.[id] || []).map(c => card(c)).join('')}<small>${+r.hands[id]} in hand</small></div></div>`).join('')}</section>

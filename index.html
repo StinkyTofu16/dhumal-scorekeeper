@@ -73,13 +73,13 @@ dialog::backdrop{background:#1c0a0ecc}.dlg{padding:20px 16px 0;display:grid;gap:
 </style>
 <main class="wrap" id="main"></main>
 <dialog id="dlg" aria-labelledby="dt"><div class="dlg" id="dbody"></div></dialog>
-<script src="game.js"></script><script src="net.js"></script><script src="online.js"></script>
+<script src="game.js"></script><script src="boom.js"></script><script src="net.js"></script><script src="online.js"></script>
 <script>
 {
 /*LOGIC*/
 const PRE={
- nepal:{callMax:5,penalty:25,addHand:true,others:'none',tieFails:true,limit:100,halve:false,face:'up',winner:'zero',reset:75},
- yaniv:{callMax:5,penalty:30,addHand:true,others:'hand',tieFails:true,limit:200,halve:true,face:'ten',winner:'zero',reset:null}};
+ nepal:{callMax:5,penalty:25,addHand:false,others:'none',tieFails:true,limit:100,halve:false,face:'up',winner:'zero',reset:75,rv:2},
+ yaniv:{callMax:5,penalty:30,addHand:true,others:'hand',tieFails:true,limit:200,halve:true,face:'ten',winner:'zero',reset:null,rv:2}};
 const FACE={j0:[0,10,10],ten:[10,10,10],up:[11,12,13]};
 const roundPts=(R,act,caller,hands,over)=>{
  const h=p=>+hands[p.id]||0,c=+hands[caller]||0,has=act.some(p=>p.id===caller);
@@ -126,8 +126,10 @@ const uid=()=>'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const clone=o=>JSON.parse(JSON.stringify(o)),KEY='dhumbal-v1';
 const names=a=>a.map(p=>p.name).join(' and ');
 const num=(v,d,lo=0,hi=9999)=>v===''||v==null||!isFinite(v)?d:Math.min(hi,Math.max(lo,Math.round(+v)));
-const cleanRules=(r={})=>{const d=PRE.nepal;return{callMax:num(r.callMax,d.callMax),penalty:num(r.penalty,d.penalty),addHand:r.addHand!==false,others:['none','hand','higher'].includes(r.others)?r.others:'none',tieFails:r.tieFails!==false,limit:num(r.limit,d.limit,1),halve:!!r.halve,face:FACE[r.face]?r.face:'up',reset:r.reset===''||r.reset==null?null:num(r.reset,null),winner:r.winner==='hand'?'hand':'zero'}};
-const newer=(R,old)=>{if(old?.reset===undefined&&!R.halve){R.reset=R.limit===100?75:null;if(R.face==='j0')R.face='up'}return R};
+const cleanRules=(r={})=>{const d=PRE.nepal;return{callMax:num(r.callMax,d.callMax),penalty:num(r.penalty,d.penalty),addHand:r.addHand!==false,others:['none','hand','higher'].includes(r.others)?r.others:'none',tieFails:r.tieFails!==false,limit:num(r.limit,d.limit,1),halve:!!r.halve,face:FACE[r.face]?r.face:'up',reset:r.reset===''||r.reset==null?null:num(r.reset,null),winner:r.winner==='hand'?'hand':'zero',rv:r.rv===2?2:1}};
+// Rules saved before the penalty became a flat 25 are brought up to date once.
+const flat=R=>{if(R.rv!==2){if(!R.halve&&R.penalty===25)R.addHand=false;R.rv=2}return R};
+const newer=(R,old)=>{flat(R);if(old?.reset===undefined&&!R.halve){R.reset=R.limit===100?75:null;if(R.face==='j0')R.face='up'}return R};
 const upgrade=(g,old)=>{if(!tally(g).win)newer(g.rules,old);return g};
 const cleanGame=(id,d)=>upgrade({id,created:+d.created||0,updated:+d.updated||0,ended:!!d.ended,rules:cleanRules(d.rules),
  players:(Array.isArray(d.players)?d.players:[]).map(p=>({id:String(p.id),name:String(p.name),join:+p.join||0,start:+p.start||0})),
@@ -161,12 +163,12 @@ const rulesForm=R=>`<div class="seg"><button type="button" data-a="pre" data-v="
 <div class="rules">
 <label>Out when over<input id="r-limit" data-r="limit" inputmode="numeric" value="${R.limit}"></label>
 <label>Landing exactly on the limit resets to<input id="r-res" data-r="reset" inputmode="numeric" placeholder="No reset" value="${R.reset??''}"></label>
-<label>Wrong call penalty<input id="r-pen" data-r="penalty" inputmode="numeric" value="${R.penalty}"></label>
+<label>Points for getting dhumalled<input id="r-pen" data-r="penalty" inputmode="numeric" value="${R.penalty}"></label>
 <label>Can call with, at most<input id="r-max" data-r="callMax" inputmode="numeric" value="${R.callMax}"></label>
 <label>Round winner scores<select id="r-win" data-r="winner">${opt('zero',R.winner,'0')+opt('hand',R.winner,'Their hand')}</select></label>
 <label>After a wrong call, others score<select id="r-oth" data-r="others">${opt('none',R.others,'Nothing')+opt('hand',R.others,'Their hand')+opt('higher',R.others,'Hand, if above caller')}</select></label>
 <label>J, Q, K are worth<select id="r-face" data-r="face">${opt('j0',R.face,'0, 10, 10')+opt('ten',R.face,'10, 10, 10')+opt('up',R.face,'11, 12, 13')}</select></label>
-<label class="ck">Wrong caller also adds their own hand<input type="checkbox" id="r-add" data-r="addHand"${R.addHand?' checked':''}></label>
+<label class="ck">Dhumalled caller also adds their own hand<input type="checkbox" id="r-add" data-r="addHand"${R.addHand?' checked':''}></label>
 <label class="ck">A tie counts as a wrong call<input type="checkbox" id="r-tie" data-r="tieFails"${R.tieFails?' checked':''}></label>
 <label class="ck">Halve a score that lands exactly on the limit (if no reset is set) or on half of it<input type="checkbox" id="r-hal" data-r="halve"${R.halve?' checked':''}></label></div>`;
 const setupView=()=>{const s=S.setup;return`<section class="panel row"><div class="grow"><h2>Play online</h2>Deal real hands to friends on their own phones.</div><button class="gold" data-a="online">${DhumalOnline.active?'Return to room':'Play online'}</button></section><section class="panel"><h2>Keep score at the table</h2>${s.names.map((n,i)=>`<div class="seat"><span>${i+1}</span><input id="n${i}" data-n="${i}" maxlength="24" autocomplete="off" aria-label="Player ${i+1} name" placeholder="Player ${i+1}" value="${esc(n)}"><button data-a="up" data-v="${i}" aria-label="Move player ${i+1} up"${i?'':' disabled'}>↑</button><button data-a="rm" data-v="${i}" aria-label="Remove player ${i+1}"${s.names.length<3?' disabled':''}>×</button></div>`).join('')}
@@ -178,12 +180,12 @@ const gameView=g=>{
  const last=t.rows.at(-1),lr=g.rounds.at(-1);let msg='';
  if(last&&!last.skip&&!last.check){
   const c=g.players.find(p=>p.id===lr.caller),act=g.players.filter(p=>p.id in last.pts),lo=Math.min(...act.map(p=>lr.hands[p.id])),low=act.filter(p=>lr.hands[p.id]===lo);
-  msg=(last.ok?`${c.name} won round ${g.rounds.length}.`:`${c.name} was caught by ${names(last.beat)} and took ${last.pts[c.id]}.`)+(last.reset?` ${names(last.reset)} hit ${R.limit} exactly and reset to ${R.reset}.`:'')+(!t.win&&low.length===1?` ${low[0].name} had the lowest hand and usually starts next.`:'');
+  msg=(last.ok?`${c.name} won round ${g.rounds.length}.`:`${c.name} was dhumalled by ${names(last.beat)} and took ${last.pts[c.id]}.`)+(last.reset?` ${names(last.reset)} hit ${R.limit} exactly and reset to ${R.reset}.`:'')+(!t.win&&low.length===1?` ${low[0].name} had the lowest hand and usually starts next.`:'');
  }
  return`${t.win?`<section class="win"><h2>${esc(names(t.win))} ${t.win.length>1?'win':'wins'}</h2><p>${g.rounds.length} rounds played.</p><div class="row"><button class="line" data-a="again">Play again</button><button class="line" data-a="copy">Copy result</button>${g.ended?'<button class="line" data-a="resume">Resume</button>':''}</div></section>`:''}
 <section>${order.map(p=>{const o=p.id in t.out,v=t.tot[p.id],left=R.limit-v;return`<div class="panel p${o?' out':''}" data-a="fix" data-v="${esc(p.id)}"><h3>${esc(p.name)}</h3><span class="num">${v}</span><button class="line" data-a="fix" data-v="${esc(p.id)}" aria-label="Edit score for ${esc(p.name)}">Edit</button><small>${o?t.out[p.id]<0?'Out':`Out in round ${t.out[p.id]+1}`:left?`Safe for ${left} more`:'On the limit'}</small><div class="bar"><i class="${v>R.limit*.75?'hot':''}" style="width:${Math.min(100,v/R.limit*100)}%"></i></div></div>`}).join('')}
-<p style="margin:10px 2px 0">${esc(msg||(g.rounds.length?'':`Out when over ${R.limit}. Wrong call costs ${R.penalty}${R.addHand?' plus the hand':''}.`))}</p>${g.rounds.length?`<div class="row" style="margin-top:10px"><button class="line" data-a="edit" data-v="${g.rounds.length-1}">Edit last round</button><button class="line" data-a="undo">Undo last round</button></div>`:''}</section>
-${g.rounds.length?`<section class="panel"><h2>Rounds</h2><div class="scroll" tabindex="0"><table><thead><tr><th>Round</th>${g.players.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${g.rounds.map((r,i)=>{const w=t.rows[i];const fx=t.fixes[i+1];return`${fx?`<tr><td><small>Score edited</small></td>${g.players.map(p=>p.id in fx?`<td><small>to</small> <b style="display:inline">${fx[p.id]}</b></td>`:'<td></td>').join('')}</tr>`:''}<tr><td><button data-a="edit" data-v="${i}" aria-label="Edit round ${i+1}">${i+1} Edit</button>${w.check?'<br><small class="bad">Check hands</small>':w.skip?'<br><small>After the end</small>':''}</td>${g.players.map(p=>p.id in w.pts?`<td><b class="${p.id===r.caller?(w.ok?'ok':'bad'):''}">${w.pts[p.id]}</b><small>${p.id===r.caller?(w.ok?'called':'caught'):w.tot[p.id]+' total'}</small></td>`:'<td>–</td>').join('')}</tr>`}).reverse().join('')}</tbody></table></div></section>`:''}
+<p style="margin:10px 2px 0">${esc(msg||(g.rounds.length?'':`Out when over ${R.limit}. Getting dhumalled costs ${R.penalty}${R.addHand?' plus the hand':''}.`))}</p>${g.rounds.length?`<div class="row" style="margin-top:10px"><button class="line" data-a="edit" data-v="${g.rounds.length-1}">Edit last round</button><button class="line" data-a="undo">Undo last round</button></div>`:''}</section>
+${g.rounds.length?`<section class="panel"><h2>Rounds</h2><div class="scroll" tabindex="0"><table><thead><tr><th>Round</th>${g.players.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${g.rounds.map((r,i)=>{const w=t.rows[i];const fx=t.fixes[i+1];return`${fx?`<tr><td><small>Score edited</small></td>${g.players.map(p=>p.id in fx?`<td><small>to</small> <b style="display:inline">${fx[p.id]}</b></td>`:'<td></td>').join('')}</tr>`:''}<tr><td><button data-a="edit" data-v="${i}" aria-label="Edit round ${i+1}">${i+1} Edit</button>${w.check?'<br><small class="bad">Check hands</small>':w.skip?'<br><small>After the end</small>':''}</td>${g.players.map(p=>p.id in w.pts?`<td><b class="${p.id===r.caller?(w.ok?'ok':'bad'):''}">${w.pts[p.id]}</b><small>${p.id===r.caller?(w.ok?'called':'dhumal'):w.tot[p.id]+' total'}</small></td>`:'<td>–</td>').join('')}</tr>`}).reverse().join('')}</tbody></table></div></section>`:''}
 <div class="row"><button class="line" data-a="opts">Players and rules</button>${!t.win&&g.rounds.length?'<button class="line" data-a="end">End game now</button>':''}</div>
 <p id="save" role="status">${esc(saved)}</p>${t.win?'':'<div class="add"><button class="gold" data-a="round">Add round</button></div>'}`};
 const gamesView=()=>{const l=Object.values(S.games).sort((a,b)=>b.created-a.created);return`<section><h2 style="margin-bottom:12px">Past games</h2>${l.map(g=>{const w=tally(g).win;return`<button class="panel past" data-a="open" data-v="${esc(g.id)}">${esc(g.players.map(p=>p.name).join(', '))}<span>${w?esc(names(w))+' won':'In progress'}, ${g.rounds.length} rounds, ${esc(new Date(g.created).toLocaleDateString())}</span></button>`}).join('')||'<p>Finished games will be listed here.</p>'}</section>`};
@@ -221,7 +223,7 @@ const preview=()=>{
  const sel=act.find(p=>p.id===d.sel);
  $('ask').textContent=c&&d.pts?`Score ${sel?.name||''} gets this round`:c?`Points in ${sel?sel.name+"'s":'each'} hand`:'Who called? Tap their name.';
  $('pad').hidden=$('next').hidden=$('recall').hidden=!c;$('tonum').hidden=!c||d.pts||S.mode!=='cards';$('bpts').hidden=!s;$('bpts').textContent=d.pts?'Back to hands':'Change scores';
- $('verdict').textContent=s?(s.ok?`${c.name} wins the round.`:`${c.name} is caught by ${names(s.beat)}.`)+(d.hands[c.id]>g.rules.callMax?` Note: ${d.hands[c.id]} is over the ${g.rules.callMax} point call limit.`:''):'';
+ $('verdict').textContent=s?(s.ok?`${c.name} wins the round.`:`${c.name} gets dhumalled by ${names(s.beat)}.`)+(d.hands[c.id]>g.rules.callMax?` Note: ${d.hands[c.id]} is over the ${g.rules.callMax} point call limit.`:''):'';
  const n=nextBlank();$('next').textContent=full?'Save round':n&&n.id!==d.sel?`Next: ${n.name}`:'Enter points';$('next').disabled=!full&&(!n||n.id===d.sel);
  keep();
 };
@@ -247,13 +249,13 @@ const startGame=(list,rules)=>{const g={id:uid(),created:Date.now(),updated:0,en
 
 const A={
  online(){view='online';render();scrollTo(0,0)},
- new(){if(view==='online'){view=G()?'game':'setup';return render()}view=view==='game'||!G()?'setup':'game';if(view==='setup'&&G()){S.setup={names:G().players.map(p=>p.name),rules:clone(G().rules)}}render()},
+ new(){if(view==='online'){view=G()?'game':'setup';return render()}view=view==='game'||!G()?'setup':'game';if(view==='setup'&&G()){S.setup={names:G().players.map(p=>p.name),rules:flat(clone(G().rules))}}render()},
  games(){view='games';render()},open(v){S.cur=v;view='game';keep();render();scrollTo(0,0)},
  seat(){S.setup.names.push('');keep();render();$('n'+(S.setup.names.length-1)).focus()},
  rm(v){S.setup.names.splice(v,1);keep();render()},up(v){const n=S.setup.names;[n[v-1],n[v]]=[n[v],n[v-1]];keep();render()},
  pre(v){Object.assign(curRules(),PRE[v]);$('rf').innerHTML=rulesForm(curRules());keep()},
  start(){const l=S.setup.names.map(n=>n.trim()).filter(Boolean),e=nameErr(l);if(e){$('serr').textContent=e;return}startGame(l,S.setup.rules)},
- again(){startGame(G().players.map(p=>p.name),G().rules)},
+ again(){startGame(G().players.map(p=>p.name),flat(clone(G().rules)))},
  round(){beginRound(G().rounds.length)},edit(v){beginRound(+v)},
 
  tile(v){const d=S.draft;if(!d.caller)d.caller=v;pick(v);preview()},
@@ -267,7 +269,8 @@ const A={
  card(v){const d=S.draft,h=d.hands;h[d.sel]=(d.fresh?0:h[d.sel]||0)+ +v;d.fresh=false;preview()},
  clr(){if(E){E.val=null;return drawFix()}delete S.draft[S.draft.pts?'over':'hands'][S.draft.sel];S.draft.fresh=true;preview()},
  next(){const g=G(),d=S.draft;if(!d.act.every(id=>d.hands[id]!=null))return goNext();if(!d.caller)return;
-  const r={caller:d.caller,hands:{},over:d.over};for(const id of d.act)r.hands[id]=d.hands[id];g.rounds[Math.min(d.i,g.rounds.length)]=r;dlg.close();commit(g)},
+  const r={caller:d.caller,hands:{},over:d.over};for(const id of d.act)r.hands[id]=d.hands[id];const isNew=d.i>=g.rounds.length;g.rounds[Math.min(d.i,g.rounds.length)]=r;dlg.close();commit(g);
+  const row=tally(g).rows.at(-1),nm=id=>g.players.find(p=>p.id===id).name;if(isNew&&!row.ok&&!row.skip){const by=[...row.beat].sort((a,b)=>r.hands[a.id]-r.hands[b.id]);DhumalBoom.caught({caller:{name:nm(r.caller),sum:r.hands[r.caller]},by:{name:by[0].name,sum:r.hands[by[0].id]},names:names(by),points:row.pts[r.caller],you:''})}},
  close(){dlg.close()},
  undo(){const g=G();g.rounds.pop();g.ended=false;g.adj=(g.adj||[]).filter(a=>a.at<=g.rounds.length);for(const p of g.players)p.join=Math.min(p.join,g.rounds.length);commit(g)},
  end(){const g=G();g.ended=true;commit(g);scrollTo(0,0)},resume(){const g=G();g.ended=false;commit(g)},
