@@ -1,5 +1,5 @@
 // Uses the network when there is one, so updates arrive, and the saved copy when offline.
-const CACHE = 'dhumal-3';
+const CACHE = 'dhumal-4';
 const FILES = ['./', 'game.js', 'net.js', 'online.js', 'online.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   'fonts/khand-latin-700-normal.woff2', 'fonts/mukta-latin-400-normal.woff2',
   'fonts/mukta-latin-600-normal.woff2', 'fonts/mukta-latin-700-normal.woff2'];

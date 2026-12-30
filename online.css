@@ -18,3 +18,4 @@
 .myhand .up{transform:translateY(-14px);border-color:var(--gold);box-shadow:0 0 0 3px var(--gold)}.myhand .new::after{content:"New";position:absolute;left:6px;bottom:6px;font-size:13px;background:#00695f;color:#fff;border-radius:4px;padding:2px 4px}
 .acts{margin-top:6px}.leave{margin-top:16px;justify-self:start}
 .rv{margin-bottom:8px;padding:12px 16px}.rv h3{font-size:22px}.rv .num{font-size:28px}.rv small{color:var(--mute)}.small{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:6px}.small .card{width:42px;height:58px;padding:4px 5px;border-radius:6px}.small .card b{font-size:19px}.small .card i{font-size:19px}.small .jk b{font-size:12px}.small .jk i{width:15px;height:15px;margin:0 4px 5px 0}.small small{margin-left:6px}
+.slot{width:64px;height:92px;border-radius:9px;border:2px dashed #ffffff80}

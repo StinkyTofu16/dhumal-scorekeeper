@@ -42,7 +42,7 @@
     const seats = [start, ...after(order, start).slice(0, -1)];
     for (const id of order) t.hands[id] = [];
     for (let i = 0; i < HAND; i++) for (const id of seats) t.hands[id].push(t.deck.pop());
-    t.last = [t.deck.pop()];
+    // Nothing is face up yet, so the first player has to draw from the deck.
     return t;
   };
   // Put cards down, then take one: 'deck', or one of the cards the previous player put down.

@@ -24,7 +24,7 @@
     return {
       v: R.v, m: R.m, code: R.code, you: id, phase: R.phase, g: R.g, starter: R.starter,
       seats: R.seats.map(s => ({ id: s.id, name: s.name, bot: s.bot, auto: s.auto, on: s.on, host: s.id === 'p0' })),
-      t: t && { order: t.order, turn: t.turn, last: t.last, deck: t.deck.length, move: t.move, counts: Object.fromEntries(t.order.map(p => [p, t.hands[p].length])), hand: t.hands[id] || [], hands: open ? t.hands : null }
+      t: t && { order: t.order, start: t.start, turn: t.turn, last: t.last, deck: t.deck.length, move: t.move, counts: Object.fromEntries(t.order.map(p => [p, t.hands[p].length])), hand: t.hands[id] || [], hands: open ? t.hands : null }
     };
   };
   const sync = moved => {
@@ -166,9 +166,9 @@ ${R ? `<details class="panel" id="o-rules"><summary>Rules</summary><div id="rf">
     document.getElementById('o-go').innerHTML = R ? `<button class="gold big full" data-o="begin"${view.seats.length < 2 ? ' disabled' : ''}>${view.seats.length < 2 ? 'Waiting for players' : 'Deal the cards'}</button>` : '<p>The host will start the game.</p>';
   };
   const moveText = () => {
-    const m = view.t.move, who = m && (m.by === view.you ? 'You' : nameOf(m.by));
+    const t0 = view.t, m = t0.move, who = m && (m.by === view.you ? 'You' : nameOf(m.by));
 const the = c => D.suit(c) === 'X' ? 'a joker' : 'the ' + say(c).toLowerCase();
-    return !m ? 'The first card is turned up.' : `${who} put down ${m.cards.length > 1 ? m.cards.length + ' cards' : the(m.cards[0])} and took ${m.took === 'deck' ? 'from the deck' : the(m.took)}.`;
+    return !m ? `${nameOf(t0.start)} goes first and draws from the deck.` : `${who} put down ${m.cards.length > 1 ? m.cards.length + ' cards' : the(m.cards[0])} and took ${m.took === 'deck' ? 'from the deck' : the(m.took)}.`;
   };
   const table = () => {
     const t = view.t, g = view.g, tot = H.tally(g).tot, mine = t.turn === view.you, inn = t.order.includes(view.you), f = face(), pts = D.sum(t.hand, f), cards = [...sel], can = D.kind(cards);
@@ -176,11 +176,11 @@ const the = c => D.suit(c) === 'X' ? 'a joker' : 'the ' + say(c).toLowerCase();
     const out = view.seats.filter(s => !t.order.includes(s.id) && s.id !== view.you);
     const turnName = nameOf(t.turn), ts = view.seats.find(s => s.id === t.turn);
     return `<ul class="opp">${others.map(id => { const s = view.seats.find(s => s.id === id) || {}, n = t.counts[id]; return `<li class="${t.turn === id ? 'now' : ''}"><b>${esc(s.name)}</b><span class="backs" role="img" aria-label="${+n} cards">${'<i></i>'.repeat(Math.min(6, +n || 0))}</span><small>${tot[id]} points${s.auto ? ', computer playing' : !s.on && !s.bot ? ', away' : ''}</small></li>`; }).join('')}${out.map(s => `<li class="gone"><b>${esc(s.name)}</b><small>Out</small></li>`).join('')}</ul>
-<section class="cloth"><p class="say">${esc(moveText())}</p><div class="mid2"><div><${taking ? 'button data-o="deck"' : 'div'} class="deck ${taking ? 'go' : ''}" aria-label="Deck, ${+t.deck} cards"><span>${+t.deck}</span></${taking ? 'button' : 'div'}><small>Deck</small></div><div class="lastw"><div class="last">${t.last.map(c => taking ? card(c, 'button', `data-o="from" data-v="${esc(c)}"`, 'go') : card(c)).join('')}</div><small>${t.last.length > 1 ? 'Last put down, take any one' : 'Last put down'}</small></div></div></section>
+<section class="cloth"><p class="say">${esc(moveText())}</p><div class="mid2"><div><${taking ? 'button data-o="deck"' : 'div'} class="deck ${taking ? 'go' : ''}" aria-label="Deck, ${+t.deck} cards"><span>${+t.deck}</span></${taking ? 'button' : 'div'}><small>Deck</small></div><div class="lastw"><div class="last">${t.last.length ? '' : '<span class="slot"></span>'}${t.last.map(c => taking ? card(c, 'button', `data-o="from" data-v="${esc(c)}"`, 'go') : card(c)).join('')}</div><small>${t.last.length > 1 ? 'Last put down, take any one' : t.last.length ? 'Last put down' : 'Nothing down yet'}</small></div></div></section>
 ${R && ts && !ts.on && !ts.bot && !ts.auto ? `<div class="row"><span class="grow">${esc(turnName)} is away.</span><button class="line" data-o="auto" data-v="${esc(t.turn)}">Let the computer play</button></div>` : ''}
 ${inn ? `<section class="me"><div class="row"><h2 class="grow">${mine ? taking ? 'Now take a card' : 'Your turn' : esc(turnName) + "'s turn"}</h2><p class="pts"><b class="num">${pts}</b> in hand, ${tot[view.you]} total</p></div>
 <div class="myhand">${order(t.hand).map(c => card(c, 'button', `data-o="pick" data-v="${esc(c)}" aria-pressed="${sel.has(c)}"${taking ? ' disabled' : ''}`, (sel.has(c) ? 'up ' : '') + (c === fresh ? 'new' : ''))).join('')}</div>
-<p class="onote" role="status">${esc(note || status() || (taking ? 'Tap the deck, or a card that was put down.' : mine && cards.length && !can ? 'Pick matching cards, or 3 or more in a row of one suit.' : mine && !cards.length ? 'Pick what to put down.' : ''))}</p>
+<p class="onote" role="status">${esc(note || status() || (taking ? t.last.length ? 'Tap the deck, or a card that was put down.' : 'Tap the deck to draw.' : mine && cards.length && !can ? 'Pick matching cards, or 3 or more in a row of one suit.' : mine && !cards.length ? 'Pick what to put down.' : ''))}</p>
 ${mine ? `<div class="row acts">${taking ? '<button class="line grow big" data-o="undo">Change cards</button>' : `${pts <= g.rules.callMax ? `<button class="line big" data-o="call">Call with ${pts}</button>` : ''}<button class="gold grow big" data-o="down"${can ? '' : ' disabled'}>${cards.length > 1 ? `Put down ${cards.length} cards` : 'Put down'}</button>`}</div>` : ''}</section>` : `<p class="onote" role="status">${esc(status() || "You're out, but you can keep watching.")}</p>`}
 <button class="line leave" data-o="leave">${R ? 'End the game for everyone' : 'Leave the game'}</button>`;
   };
