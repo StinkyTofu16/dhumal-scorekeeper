@@ -23,7 +23,7 @@ One person creates a room and shares its 5-character code. Their phone is the ho
 
 - Out when over 100. Landing on exactly 100 resets to 75.
 - J, Q, K are worth 11, 12, 13.
-- Getting dhumalled (a wrong call) costs a flat 25, and nobody else scores.
+- Getting dhumalled (a wrong call) costs a flat 25. Whoever caught the caller (a hand equal or lower) scores 0, and everyone else scores their hand.
 
 All of these can be changed in the app under **Players and rules**.
 

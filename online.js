@@ -249,7 +249,7 @@ ${mine ? `<div class="row acts">${taking ? '<button class="line grow big" data-o
       const m = /^#join-([A-Za-z0-9]{5})$/.exec(location.hash); if (m) joining = m[1].toUpperCase();
       try {
         const o = JSON.parse(localStorage.getItem(KEY));
-        if (o?.sess) { sess = o.sess; if (sess.role === 'host' && o.R) { R = o.R; for (const s of R.seats) if (s.tok) s.on = false; view = null; take(viewFor('p0')); startHost(); } else if (sess.role === 'guest') startGuest(); else sess = null; }
+        if (o?.sess) { sess = o.sess; if (sess.role === 'host' && o.R) { R = o.R; if (R.g) R.g = H.cleanGame(R.g.id, R.g); for (const s of R.seats) if (s.tok) s.on = false; view = null; take(viewFor('p0')); startHost(); } else if (sess.role === 'guest') startGuest(); else sess = null; }
       } catch { sess = R = null; }
       return !!(sess || joining);
     },

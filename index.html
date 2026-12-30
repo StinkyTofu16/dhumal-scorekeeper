@@ -78,8 +78,8 @@ dialog::backdrop{background:#1c0a0ecc}.dlg{padding:20px 16px 0;display:grid;gap:
 {
 /*LOGIC*/
 const PRE={
- nepal:{callMax:5,penalty:25,addHand:false,others:'none',tieFails:true,limit:100,halve:false,face:'up',winner:'zero',reset:75,rv:2},
- yaniv:{callMax:5,penalty:30,addHand:true,others:'hand',tieFails:true,limit:200,halve:true,face:'ten',winner:'zero',reset:null,rv:2}};
+ nepal:{callMax:5,penalty:25,addHand:false,others:'higher',tieFails:true,limit:100,halve:false,face:'up',winner:'zero',reset:75,rv:3},
+ yaniv:{callMax:5,penalty:30,addHand:true,others:'hand',tieFails:true,limit:200,halve:true,face:'ten',winner:'zero',reset:null,rv:3}};
 const FACE={j0:[0,10,10],ten:[10,10,10],up:[11,12,13]};
 const roundPts=(R,act,caller,hands,over)=>{
  const h=p=>+hands[p.id]||0,c=+hands[caller]||0,has=act.some(p=>p.id===caller);
@@ -126,9 +126,10 @@ const uid=()=>'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const clone=o=>JSON.parse(JSON.stringify(o)),KEY='dhumbal-v1';
 const names=a=>a.map(p=>p.name).join(' and ');
 const num=(v,d,lo=0,hi=9999)=>v===''||v==null||!isFinite(v)?d:Math.min(hi,Math.max(lo,Math.round(+v)));
-const cleanRules=(r={})=>{const d=PRE.nepal;return{callMax:num(r.callMax,d.callMax),penalty:num(r.penalty,d.penalty),addHand:r.addHand!==false,others:['none','hand','higher'].includes(r.others)?r.others:'none',tieFails:r.tieFails!==false,limit:num(r.limit,d.limit,1),halve:!!r.halve,face:FACE[r.face]?r.face:'up',reset:r.reset===''||r.reset==null?null:num(r.reset,null),winner:r.winner==='hand'?'hand':'zero',rv:r.rv===2?2:1}};
+const cleanRules=(r={})=>{const d=PRE.nepal;return{callMax:num(r.callMax,d.callMax),penalty:num(r.penalty,d.penalty),addHand:r.addHand!==false,others:['none','hand','higher'].includes(r.others)?r.others:'higher',tieFails:r.tieFails!==false,limit:num(r.limit,d.limit,1),halve:!!r.halve,face:FACE[r.face]?r.face:'up',reset:r.reset===''||r.reset==null?null:num(r.reset,null),winner:r.winner==='hand'?'hand':'zero',rv:[2,3].includes(r.rv)?r.rv:1}};
 // Rules saved before the penalty became a flat 25 are brought up to date once.
-const flat=R=>{if(R.rv!==2){if(!R.halve&&R.penalty===25)R.addHand=false;R.rv=2}return R};
+// Rules saved before everyone else kept their points after a dhumal are too.
+const flat=R=>{const v=R.rv||1;if(v<2&&!R.halve&&R.penalty===25)R.addHand=false;if(v<3&&!R.halve&&R.others==='none')R.others='higher';R.rv=3;return R};
 const newer=(R,old)=>{flat(R);if(old?.reset===undefined&&!R.halve){R.reset=R.limit===100?75:null;if(R.face==='j0')R.face='up'}return R};
 const upgrade=(g,old)=>{if(!tally(g).win)newer(g.rules,old);return g};
 const cleanGame=(id,d)=>upgrade({id,created:+d.created||0,updated:+d.updated||0,ended:!!d.ended,rules:cleanRules(d.rules),
@@ -166,7 +167,7 @@ const rulesForm=R=>`<div class="seg"><button type="button" data-a="pre" data-v="
 <label>Points for getting dhumalled<input id="r-pen" data-r="penalty" inputmode="numeric" value="${R.penalty}"></label>
 <label>Can call with, at most<input id="r-max" data-r="callMax" inputmode="numeric" value="${R.callMax}"></label>
 <label>Round winner scores<select id="r-win" data-r="winner">${opt('zero',R.winner,'0')+opt('hand',R.winner,'Their hand')}</select></label>
-<label>After a wrong call, others score<select id="r-oth" data-r="others">${opt('none',R.others,'Nothing')+opt('hand',R.others,'Their hand')+opt('higher',R.others,'Hand, if above caller')}</select></label>
+<label>After a dhumal, others score<select id="r-oth" data-r="others">${opt('higher',R.others,'Hand, 0 if they caught the caller')+opt('none',R.others,'Nothing')+opt('hand',R.others,'Their hand')}</select></label>
 <label>J, Q, K are worth<select id="r-face" data-r="face">${opt('j0',R.face,'0, 10, 10')+opt('ten',R.face,'10, 10, 10')+opt('up',R.face,'11, 12, 13')}</select></label>
 <label class="ck">Dhumalled caller also adds their own hand<input type="checkbox" id="r-add" data-r="addHand"${R.addHand?' checked':''}></label>
 <label class="ck">A tie counts as a wrong call<input type="checkbox" id="r-tie" data-r="tieFails"${R.tieFails?' checked':''}></label>
